@@ -1,0 +1,45 @@
+<template>
+  <div class="toolbar">
+    <strong>SinianGIS Web</strong>
+    <span class="tool-sep"></span>
+
+    <button @click="$emit('open')">打开工程 (.sj)</button>
+    <button @click="$emit('open-demo')">打开示例</button>
+
+    <span class="tool-sep"></span>
+
+    <button
+      :class="{ active: measuring }"
+      @click="$emit('toggle-measure')"
+    >{{ measuring ? '测量中' : '测量' }}</button>
+    <button :disabled="!measuring" @click="$emit('measure-clear')">清空</button>
+
+    <span class="tool-sep"></span>
+    <button @click="$emit('toggle-tree')">图层树</button>
+
+    <span class="spacer"></span>
+    <span class="muted" v-if="measureSummary">{{ measureSummary }}</span>
+    <span class="muted">{{ projectCount }} 个工程</span>
+  </div>
+</template>
+
+<script setup lang="ts">
+defineProps<{
+  projectCount: number;
+  measuring: boolean;
+  measureSummary: string;
+}>();
+
+defineEmits<{
+  open: [];
+  'open-demo': [];
+  'toggle-measure': [];
+  'measure-clear': [];
+  'toggle-tree': [];
+}>();
+</script>
+
+<style scoped>
+button.active { background: #d9534f; border-color: #d9534f; color: #fff; }
+button:disabled { opacity: 0.45; cursor: default; }
+</style>

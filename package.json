@@ -1,0 +1,27 @@
+{
+  "name": "sinian-gis-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "SinianGIS 的 Web 端：三维地球、多工程、图层树、测量",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "cesium": "1.145",
+    "earthsdk3": "^3.11.4",
+    "earthsdk3-cesium": "^3.11.5",
+    "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "puppeteer-core": "^25.17.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-cesium-base": "^3.0.0",
+    "vue-tsc": "^2.2.10"
+  }
+}
