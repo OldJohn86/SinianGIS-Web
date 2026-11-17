@@ -14,7 +14,11 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const OUT = join(ROOT, '.test-out');
 
 await build({
-  entryPoints: [join(ROOT, 'src/types/sj.ts'), join(ROOT, 'src/core/localData.ts')],
+  entryPoints: [
+    join(ROOT, 'src/types/sj.ts'),
+    join(ROOT, 'src/core/localData.ts'),
+    join(ROOT, 'src/core/viewpoints.ts'),
+  ],
   bundle: true,
   format: 'esm',
   outdir: OUT,
@@ -24,6 +28,7 @@ await build({
 
 const sj = await import(pathToFileURL(join(OUT, 'types/sj.js')).href);
 const ld = await import(pathToFileURL(join(OUT, 'core/localData.js')).href);
+const vp = await import(pathToFileURL(join(OUT, 'core/viewpoints.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -83,6 +88,36 @@ const assets = ld.matchAssets(
 );
 eq('matchAssets: 状态', assets.map((a) => a.status), ['ok', 'missing', 'unsupported']);
 eq('matchAssets: 绑定文件', assets[0].file?.name, 'a.geojson');
+
+// ---------- viewpoints.ts ----------
+const mkVp = (over = {}) => ({
+  name: 'v',
+  vp: {
+    focalPointX: 120, focalPointY: 30, focalPointZ: 100,
+    heading: 45, pitch: -30, range: 5000, ...over,
+  },
+});
+
+eq('viewpoint: 正常转换', vp.toCameraPose(mkVp()), {
+  position: [120, 30, 100], distance: 5000, heading: 45, pitch: -30,
+});
+eq('viewpoint: 正俯视 -90 保留', vp.toCameraPose(mkVp({ pitch: -90 })).pitch, -90);
+eq('viewpoint: pitch 上限钳到 0', vp.toCameraPose(mkVp({ pitch: 30 })).pitch, 0);
+eq('viewpoint: range<=0 用默认',
+  vp.toCameraPose(mkVp({ range: 0 })).distance, 10000000);
+eq('viewpoint: 经纬度越界返回 null',
+  vp.toCameraPose(mkVp({ focalPointX: 200 })), null);
+eq('viewpoint: 缺 vp 返回 null', vp.toCameraPose({ name: 'x' }), null);
+
+const withVp = sj.normalizeProject({
+  ViewPoints: [mkVp({ focalPointX: 110, focalPointY: 20 })],
+}, 'k', 'T');
+eq('initialPose: 取第一个有效视点',
+  vp.initialPoseOf(withVp).position, [110, 20, 100]);
+eq('initialPose: 无工程返回 null', vp.initialPoseOf(null), null);
+eq('DEFAULT_POSE 与 SinianGIS 一致',
+  [vp.DEFAULT_POSE.position[0], vp.DEFAULT_POSE.position[1], vp.DEFAULT_POSE.distance, vp.DEFAULT_POSE.pitch],
+  [112.637113, 26.939324, 20000000, -90]);
 
 rmSync(OUT, { recursive: true, force: true });
 

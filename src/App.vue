@@ -24,6 +24,7 @@
         v-show="showTree"
         :project="current"
         :unreachable="unreachable"
+        @viewpoint="gotoViewPoint"
       />
       <div class="viewport" ref="viewportRef"></div>
     </div>
@@ -51,6 +52,17 @@ import {
   type LoadResult,
 } from './core/sceneBridge';
 import { matchAssets, readJson } from './core/localData';
+import {
+  toCameraPose,
+  initialPoseOf,
+  DEFAULT_POSE,
+  type CameraPose,
+} from './core/viewpoints';
+
+/** 等一帧再执行，确保 viewer 已完成初始化 */
+function afterNextFrame(fn: () => void) {
+  requestAnimationFrame(() => requestAnimationFrame(fn));
+}
 import { MeasureController } from './core/measure';
 import { disableCesiumIon } from './core/cesiumIon';
 import type { NormalizedProject } from './types/sj';
@@ -82,10 +94,68 @@ queueMicrotask(async () => {
   measure.onChange = (text) => {
     measureSummary.value = text;
   };
+
+  // 暴露调试句柄：便于在控制台排查，也用于自动化验证相机位置
+  (window as unknown as { __sinian?: unknown }).__sinian = {
+    objm,
+    getCamera: () => readCamera(),
+    gotoViewPoint,
+  };
 });
+
+/** 读取当前相机（经纬度/高度/俯仰/视距）；不可用时返回 null */
+function readCamera(): {
+  lon: number; lat: number; height: number; pitch?: number;
+} | null {
+  try {
+    const v = (objm as unknown as {
+      activeViewer?: { viewer?: any };
+    }).activeViewer?.viewer;
+    if (!v) return null;
+    const c = v.camera;
+    const Cesium = (window as unknown as { Cesium?: any }).Cesium;
+    if (!c || !Cesium) return null;
+    const carto = c.positionCartographic;
+    return {
+      lon: (carto.longitude * 180) / Math.PI,
+      lat: (carto.latitude * 180) / Math.PI,
+      height: carto.height,
+      pitch: c.pitch !== undefined ? (c.pitch * 180) / Math.PI : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
 
 /** 本地已解析的 GeoJSON：工程路径 -> 对象 */
 const localData = new Map<string, unknown>();
+
+/** 把相机飞到指定视点（对齐 SinianGIS 的 Viewpoint 语义） */
+function applyPose(pose: CameraPose | null) {
+  if (!pose) return;
+  const viewer = (objm as unknown as {
+    activeViewer?: {
+      changeToRotatePoint?: (
+        pos: [number, number, number], distance?: number,
+        orbitPeriod?: number, heading?: number, pitch?: number,
+      ) => void;
+    };
+  }).activeViewer;
+  try {
+    viewer?.changeToRotatePoint?.(pose.position, pose.distance, 60, pose.heading, pose.pitch);
+  } catch (e) {
+    console.warn('[viewpoint] 应用视点失败', e);
+  }
+}
+
+/** 点击图层树里的视点 */
+function gotoViewPoint(name: string) {
+  const project = current.value;
+  if (!project) return;
+  const vp = project.viewPoints.find((v) => v.name === name);
+  const pose = vp ? toCameraPose(vp) : null;
+  if (pose) applyPose(pose);
+}
 
 /** 加载工程到场景；切换工程时先清掉上一个工程创建的图层 */
 function applyProject(project: NormalizedProject | null) {
@@ -97,6 +167,11 @@ function applyProject(project: NormalizedProject | null) {
   current.value = project;
 
   if (!project) return;
+
+  // 先应用视点再加载图层：避免影像异步加载把相机拽走
+  const pose = initialPoseOf(project) ?? DEFAULT_POSE;
+  afterNextFrame(() => applyPose(pose));
+
   const result = loadProjectIntoScene(objm, project, localData);
   unreachable.value = result.unreachable;
   console.info(

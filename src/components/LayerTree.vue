@@ -30,8 +30,15 @@
           <span class="count">{{ project.viewPoints.length }}</span>
         </div>
         <ul>
-          <li v-for="vp in project.viewPoints" :key="vp.name" :title="JSON.stringify(vp.vp)">
+          <li
+            v-for="vp in project.viewPoints"
+            :key="vp.name"
+            :title="`点击跳转到该视点\n${JSON.stringify(vp.vp)}`"
+            class="clickable"
+            @click="$emit('viewpoint', vp.name)"
+          >
             <span class="dot vp"></span><span class="name">{{ vp.name }}</span>
+            <span class="hint">跳转</span>
           </li>
         </ul>
       </div>
@@ -46,6 +53,10 @@ import type { NormalizedProject, ProjectLayer } from '../types/sj';
 const props = defineProps<{
   project: NormalizedProject | null;
   unreachable: ProjectLayer[];
+}>();
+
+defineEmits<{
+  viewpoint: [name: string];
 }>();
 
 const collapsed = reactive<Record<string, boolean>>({});
@@ -119,6 +130,10 @@ li:hover { background: #2f3136; }
 .dot.vector { background: #4caf7d; }
 .dot.oblique { background: #b06fd9; }
 .dot.vp { background: #d9b24a; }
+
+.clickable { cursor: pointer; }
+.clickable:hover .hint { opacity: 1; }
+.hint { margin-left: auto; font-size: 10.5px; color: #7fb4e8; opacity: 0.6; }
 
 .warn {
   margin-left: auto;
