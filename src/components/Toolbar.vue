@@ -4,6 +4,9 @@
     <span class="tool-sep"></span>
 
     <button @click="$emit('open')">打开工程 (.sj)</button>
+    <button @click="$emit('link-local')" title="选择本地目录，按文件名匹配工程里的本地路径（仅 GeoJSON 可解析）">
+      关联本地数据
+    </button>
     <button @click="$emit('open-demo')">打开示例</button>
 
     <span class="tool-sep"></span>
@@ -33,6 +36,7 @@ defineProps<{
 defineEmits<{
   open: [];
   'open-demo': [];
+  'link-local': [];
   'toggle-measure': [];
   'measure-clear': [];
   'toggle-tree': [];

@@ -37,19 +37,23 @@ interface CreatedItem {
 export function loadProjectIntoScene(
   objm: ESObjectsManager,
   project: NormalizedProject,
+  /** 本地已解析的数据：原始路径 -> GeoJSON 对象 */
+  localData?: Map<string, unknown>,
 ): LoadResult {
   const created: string[] = [];
   const unreachable: ProjectLayer[] = [];
   const items: CreatedItem[] = [];
 
   for (const layer of project.layers) {
-    if (!isWebAccessible(layer.path)) {
+    const local = localData?.get(layer.path);
+
+    if (!isWebAccessible(layer.path) && local === undefined) {
       unreachable.push(layer);
       continue;
     }
 
     try {
-      const json = buildSceneObjectJson(layer);
+      const json = buildSceneObjectJson(layer, local);
       if (!json) {
         unreachable.push(layer);
         continue;
@@ -73,9 +77,18 @@ export function loadProjectIntoScene(
   return { created, unreachable };
 }
 
-function buildSceneObjectJson(layer: ProjectLayer): Record<string, unknown> | null {
+function buildSceneObjectJson(
+  layer: ProjectLayer,
+  localData?: unknown,
+): Record<string, unknown> | null {
   const id = `layer-${hash(layer.path)}`;
   const base = { id, name: layer.name, show: true };
+
+  // 本地 GeoJSON：直接把解析后的对象传给 ESGeoJson（它的 url 支持对象形式），
+  // 避免依赖 blob URL 或本地 HTTP 服务。
+  if (localData !== undefined && layer.kind === 'vector') {
+    return { ...base, type: 'ESGeoJson', url: localData };
+  }
 
   switch (layer.kind) {
     case 'image':

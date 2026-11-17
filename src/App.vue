@@ -4,6 +4,7 @@
       :project-count="projectState.projects.length"
       @open="openSj"
       @open-demo="openDemo"
+      @link-local="linkLocalData"
       @toggle-measure="toggleMeasure"
       @measure-clear="clearMeasure"
       @toggle-tree="showTree = !showTree"
@@ -49,6 +50,7 @@ import {
   loadProjectIntoScene,
   type LoadResult,
 } from './core/sceneBridge';
+import { matchAssets, readJson } from './core/localData';
 import { MeasureController } from './core/measure';
 import { disableCesiumIon } from './core/cesiumIon';
 import type { NormalizedProject } from './types/sj';
@@ -82,6 +84,9 @@ queueMicrotask(async () => {
   };
 });
 
+/** 本地已解析的 GeoJSON：工程路径 -> 对象 */
+const localData = new Map<string, unknown>();
+
 /** 加载工程到场景；切换工程时先清掉上一个工程创建的图层 */
 function applyProject(project: NormalizedProject | null) {
   clearCreatedItems(objm, createdItems);
@@ -92,13 +97,59 @@ function applyProject(project: NormalizedProject | null) {
   current.value = project;
 
   if (!project) return;
-  const result = loadProjectIntoScene(objm, project);
-  createdItems = [];
+  const result = loadProjectIntoScene(objm, project, localData);
   unreachable.value = result.unreachable;
   console.info(
     `[SinianGIS-Web] 工程「${project.title}」: 已加载 ${result.created.length} 个图层, ` +
-      `${result.unreachable.length} 个本地路径不可达`,
+      `${result.unreachable.length} 个不可用（本地路径或浏览器不支持的类型）`,
   );
+}
+
+/**
+ * 让用户选一个本地目录，按文件名匹配工程里的本地路径。
+ * 只有 GeoJSON 能被浏览器直接解析；其他类型会在图层树标注原因。
+ */
+async function linkLocalData() {
+  const project = current.value;
+  if (!project) {
+    alert('请先打开一个工程');
+    return;
+  }
+
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  // 允许选择文件夹（Chromium 支持）
+  input.setAttribute('webkitdirectory', '');
+  input.onchange = async () => {
+    const files = Array.from(input.files ?? []);
+    if (files.length === 0) return;
+
+    const localPaths = project.layers.filter((l) => !/^https?:\/\//i.test(l.path)).map((l) => l.path);
+    const assets = matchAssets(localPaths, files);
+
+    let loaded = 0;
+    const problems: string[] = [];
+    for (const a of assets) {
+      if (a.status === 'ok' && a.file) {
+        try {
+          localData.set(a.originalPath, await readJson(a.file));
+          loaded++;
+        } catch (e) {
+          problems.push(`${a.originalPath}: 解析失败 ${(e as Error).message}`);
+        }
+      } else {
+        problems.push(`${a.originalPath}: ${a.reason}`);
+      }
+    }
+
+    applyProject(project);
+    alert(
+      `已关联 ${loaded} 个本地文件` +
+        (problems.length ? `\n\n未加载：\n${problems.slice(0, 8).join('\n')}` : ''),
+    );
+  };
+  input.click();
 }
 
 function selectProject(key: string) {
