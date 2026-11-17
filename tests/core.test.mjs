@@ -76,7 +76,8 @@ throws('normalize: 拒绝数组根节点', () => sj.normalizeProject([], 'k', 'T
 
 // ---------- localData.ts ----------
 eq('classify: geojson 可用', ld.classify('a.geojson').ok, true);
-eq('classify: tif 不支持', ld.classify('a.tif').ok, false);
+eq('classify: tif 支持（geotiff.js 解析）', ld.classify('a.tif').ok, true);
+eq('classify: img 不支持', ld.classify('a.img').ok, false);
 eq('classify: shp 不支持', ld.classify('a.shp').ok, false);
 eq('classify: png 无地理参考', ld.classify('a.png').ok, false);
 eq('fileNameOf', ld.fileNameOf('C:/x/y/z.geojson'), 'z.geojson');
@@ -86,7 +87,7 @@ const assets = ld.matchAssets(
   ['C:/data/a.geojson', 'C:/data/missing.geojson', 'C:/data/b.tif'],
   [mkFile('a.geojson'), mkFile('b.tif')],
 );
-eq('matchAssets: 状态', assets.map((a) => a.status), ['ok', 'missing', 'unsupported']);
+eq('matchAssets: 状态', assets.map((a) => a.status), ['ok', 'missing', 'ok']);
 eq('matchAssets: 绑定文件', assets[0].file?.name, 'a.geojson');
 
 // ---------- viewpoints.ts ----------

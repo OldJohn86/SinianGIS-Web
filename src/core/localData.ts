@@ -47,11 +47,11 @@ export function fileNameOf(path: string): string {
 export function classify(path: string): { ok: boolean; reason?: string } {
   const ext = extOf(path);
 
-  // 只有 GeoJSON 能直接作为地理数据加载
+  // GeoJSON 直接解析；GeoTIFF 用 geotiff.js 解析后作为单张影像
   if (['.geojson', '.json'].includes(ext)) return { ok: true };
-
-  if (['.tif', '.tiff', '.img'].includes(ext)) {
-    return { ok: false, reason: 'GeoTIFF 需要 GDAL 解析，浏览器端不支持' };
+  if (['.tif', '.tiff'].includes(ext)) return { ok: true };
+  if (['.img'].includes(ext)) {
+    return { ok: false, reason: 'ERDAS IMG 暂不支持，请转成 GeoTIFF' };
   }
   if (['.shp', '.dxf'].includes(ext)) {
     return { ok: false, reason: 'Shapefile/DXF 需先转为 GeoJSON' };

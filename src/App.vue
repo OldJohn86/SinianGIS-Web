@@ -52,6 +52,7 @@ import {
   type LoadResult,
 } from './core/sceneBridge';
 import { matchAssets, readJson } from './core/localData';
+import { loadGeoTiff } from './core/geotiff';
 import {
   toCameraPose,
   initialPoseOf,
@@ -182,7 +183,7 @@ function applyProject(project: NormalizedProject | null) {
 
 /**
  * 让用户选一个本地目录，按文件名匹配工程里的本地路径。
- * 只有 GeoJSON 能被浏览器直接解析；其他类型会在图层树标注原因。
+ * 支持 GeoJSON（矢量）与 GeoTIFF（单张影像）；其他类型在图层树标注原因。
  */
 async function linkLocalData() {
   const project = current.value;
@@ -208,10 +209,20 @@ async function linkLocalData() {
     for (const a of assets) {
       if (a.status === 'ok' && a.file) {
         try {
-          localData.set(a.originalPath, await readJson(a.file));
+          const ext = a.file.name.substring(a.file.name.lastIndexOf('.')).toLowerCase();
+          if (ext === '.tif' || ext === '.tiff') {
+            const gt = await loadGeoTiff(a.file);
+            localData.set(a.originalPath, gt);
+            console.info(
+              `[GeoTIFF] ${a.file.name}: ${gt.originalWidth}×${gt.originalHeight} ` +
+                `-> ${gt.width}×${gt.height}, bbox=${gt.bboxDegrees.join(',')}`,
+            );
+          } else {
+            localData.set(a.originalPath, await readJson(a.file));
+          }
           loaded++;
         } catch (e) {
-          problems.push(`${a.originalPath}: 解析失败 ${(e as Error).message}`);
+          problems.push(`${a.originalPath}: ${(e as Error).message}`);
         }
       } else {
         problems.push(`${a.originalPath}: ${a.reason}`);

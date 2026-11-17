@@ -90,6 +90,37 @@ function buildSceneObjectJson(
     return { ...base, type: 'ESGeoJson', url: localData };
   }
 
+  // 本地 GeoTIFF：已解析为 { url(blob), rectangleRadians }，用单张影像图层显示
+  if (localData !== undefined && (layer.kind === 'image' || layer.kind === 'terrain')) {
+    const gt = localData as { url: string; rectangleRadians: [number, number, number, number] };
+    if (layer.kind === 'terrain') {
+      // 高程图层需要瓦片结构，单张 GeoTIFF 只能作为影像叠加显示
+      return {
+        ...base,
+        name: `${layer.name}（高程仅作影像显示）`,
+        type: 'ESImageryLayer',
+        options: {
+          imageryProvider: {
+            type: 'SingleTileImageryProvider',
+            url: gt.url,
+            rectangle: gt.rectangleRadians,
+          },
+        },
+      };
+    }
+    return {
+      ...base,
+      type: 'ESImageryLayer',
+      options: {
+        imageryProvider: {
+          type: 'SingleTileImageryProvider',
+          url: gt.url,
+          rectangle: gt.rectangleRadians,
+        },
+      },
+    };
+  }
+
   switch (layer.kind) {
     case 'image':
       return {

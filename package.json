@@ -15,6 +15,7 @@
     "cesium": "1.145",
     "earthsdk3": "^3.11.4",
     "earthsdk3-cesium": "^3.11.5",
+    "geotiff": "^3.0.5",
     "vue": "^3.5.45"
   },
   "devDependencies": {
