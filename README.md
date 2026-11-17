@@ -10,9 +10,12 @@
 
 ```bash
 npm install
-npm run build && npm run preview   # 推荐：生产模式运行
-# 或
-npm run dev                        # 开发模式（见下方"已知问题"）
+
+# 开发模式（已用真实浏览器验证：地球渲染 + 视点跳转正常）
+npm run dev
+
+# 生产模式
+npm run build && npm run preview
 ```
 
 打开浏览器后点「**打开示例**」即可看到地球。
@@ -88,16 +91,18 @@ SinianGIS 存的是**本机绝对路径**（`C:/...`），浏览器访问不到�
 
 ## 已知问题与踩坑记录
 
-### 1. dev 模式下 Cesium 相关包预构建失败
+### 1. Vite 依赖预构建的配置约束（已解决）
 
-`npm run dev` 可能报 `No matching export in @cesium/engine` 或
-`does not provide an export named 'default'`（fast-deep-equal / mersenne-twister / urijs 等）。
+早期 `npm run dev` 会报 `No matching export in @cesium/engine` 或
+`does not provide an export named 'default'`（fast-deep-equal / mersenne-twister 等）。
 
-**原因**：`earthsdk3` 的传递依赖里有多个 CJS 包，Vite 的 esbuild 预构建处理不完整。
-逐个补 `optimizeDeps.include` 是打地鼠，修不完。
+**原因**：`cesium` 内部有大量深路径/非 ESM 导出，预构建会失败；而 `earthsdk3` 的
+部分传递依赖是 CJS，必须预构建成 ESM 才能被浏览器直接加载。
 
-**现状**：`vite.config.ts` 已排除 `cesium` 并预构建 `earthsdk3*`，**生产构建（`npm run build`）完全正常**。
-若要用 dev 模式，需继续补 `optimizeDeps.include`。
+**现状**：`vite.config.ts` 采用「排除 `cesium` + 预构建 `earthsdk3`/`earthsdk3-cesium`
+及其 CJS 依赖」的组合，**dev 与生产构建均已验证通过**。
+如果升级 `earthsdk3*`/`cesium` 后再次出现同类报错，按报错包名补进
+`optimizeDeps.include`；不要预构建 `cesium` 本身。
 
 ### 2. Cesium ion token 过期导致 401
 
