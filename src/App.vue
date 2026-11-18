@@ -1,5 +1,5 @@
 <template>
-  <div class="app">
+  <div class="app" @dragover.prevent @drop.prevent="onDropSj">
     <Toolbar
       :project-count="projectState.projects.length"
       @open="openSj"
@@ -24,7 +24,9 @@
         v-show="showTree"
         :project="current"
         :unreachable="unreachable"
+        :loaded="loadedPaths"
         @viewpoint="gotoViewPoint"
+        @toggle-layer="toggleLayer"
       />
       <div class="viewport" ref="viewportRef"></div>
     </div>
@@ -49,6 +51,7 @@ import { createDemoProject } from './core/demoProject';
 import {
   clearCreatedItems,
   loadProjectIntoScene,
+  sceneObjectIdForLayer,
   type LoadResult,
 } from './core/sceneBridge';
 import { matchAssets, readJson } from './core/localData';
@@ -71,6 +74,8 @@ import type { NormalizedProject } from './types/sj';
 const viewportRef = ref<HTMLDivElement>();
 const showTree = ref(true);
 const unreachable = ref<LoadResult['unreachable']>([]);
+/** 已成功创建到场景里的图层路径（图层树据此启用显隐开关） */
+const loadedPaths = ref<string[]>([]);
 const current = shallowRef<NormalizedProject | null>(null);
 
 // 必须把 Cesium 的 Viewer 实现类传给管理器，否则 createCesiumViewer 会报
@@ -164,6 +169,7 @@ function applyProject(project: NormalizedProject | null) {
   clearCreatedItems(objm, createdItems);
   createdItems = [];
   unreachable.value = [];
+  loadedPaths.value = [];
   measure.clear();
   measureSummary.value = '';
   current.value = project;
@@ -176,6 +182,7 @@ function applyProject(project: NormalizedProject | null) {
 
   const result = loadProjectIntoScene(objm, project, localData);
   unreachable.value = result.unreachable;
+  loadedPaths.value = result.created;
   console.info(
     `[SinianGIS-Web] 工程「${project.title}」: 已加载 ${result.created.length} 个图层, ` +
       `${result.unreachable.length} 个不可用（本地路径或浏览器不支持的类型）`,
@@ -278,6 +285,30 @@ function toggleMeasure() {
 function clearMeasure() {
   measure.clear();
   measureSummary.value = '';
+}
+
+/** 图层树里切换某个图层的显示/隐藏 */
+function toggleLayer(path: string, visible: boolean): void {
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
+    | { show?: boolean }
+    | undefined;
+  if (obj) obj.show = visible;
+}
+
+/** 把 .sj 文件直接拖进窗口打开 */
+async function onDropSj(e: DragEvent): Promise<void> {
+  const files = Array.from(e.dataTransfer?.files ?? []);
+  const file = files.find((f) => /\.sj$/i.test(f.name));
+  if (!file) {
+    if (files.length) alert('请拖入 SinianGIS 工程文件（.sj）');
+    return;
+  }
+  try {
+    const project = importProjectFromText(await file.text(), file.name);
+    console.info(`[SinianGIS-Web] 已导入 ${project.title}，图层 ${project.layers.length} 个`);
+  } catch (err) {
+    alert(`打开工程失败：${(err as Error).message}`);
+  }
 }
 
 watch(

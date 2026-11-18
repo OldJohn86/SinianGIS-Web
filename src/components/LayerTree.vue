@@ -9,13 +9,27 @@
 
     <template v-else>
       <div v-for="group in groups" :key="group.kind" class="group">
-        <div class="group-head">
+        <div class="group-head" @click="toggleCollapse(group.kind)">
           <span class="caret">{{ group.collapsed ? '▸' : '▾' }}</span>
           <span>{{ group.label }}</span>
           <span class="count">{{ group.layers.length }}</span>
+          <span
+            v-if="loadedIn(group).length"
+            class="eye"
+            :title="allVisible(group) ? '隐藏本组图层' : '显示本组图层'"
+            @click.stop="toggleGroup(group)"
+          >{{ allVisible(group) ? '◉' : '◌' }}</span>
         </div>
         <ul v-show="!group.collapsed">
           <li v-for="layer in group.layers" :key="layer.path" :title="layer.path">
+            <span
+              class="eye"
+              :class="{ disabled: !isLoaded(layer.path) }"
+              :title="isLoaded(layer.path)
+                ? (isHidden(layer.path) ? '点击显示' : '点击隐藏')
+                : '未加载，无法切换显示'"
+              @click.stop="toggleLayer(layer)"
+            >{{ isLoaded(layer.path) ? (isHidden(layer.path) ? '◌' : '◉') : '·' }}</span>
             <span class="dot" :class="layer.kind"></span>
             <span class="name">{{ layer.name }}</span>
             <span v-if="isUnreachable(layer.path)" class="warn" title="本地路径，Web 端无法直接访问">
@@ -47,19 +61,29 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import type { NormalizedProject, ProjectLayer } from '../types/sj';
 
 const props = defineProps<{
   project: NormalizedProject | null;
   unreachable: ProjectLayer[];
+  /** 已成功创建到场景里的图层路径；只有这些才能切换显示 */
+  loaded: string[];
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   viewpoint: [name: string];
+  'toggle-layer': [path: string, visible: boolean];
 }>();
 
 const collapsed = reactive<Record<string, boolean>>({});
+const hidden = reactive(new Set<string>());
+
+// 切换工程/重新加载后，所有图层都是 show:true，同步重置本地显隐状态
+watch(
+  () => props.project?.key,
+  () => hidden.clear(),
+);
 
 const labels: Record<ProjectLayer['kind'], string> = {
   image: '影像',
@@ -79,6 +103,45 @@ const groups = computed(() =>
 
 function isUnreachable(path: string): boolean {
   return props.unreachable.some((l) => l.path === path);
+}
+
+function isLoaded(path: string): boolean {
+  return props.loaded.includes(path);
+}
+
+function isHidden(path: string): boolean {
+  return hidden.has(path);
+}
+
+function toggleCollapse(kind: string): void {
+  collapsed[kind] = !collapsed[kind];
+}
+
+/** 切换单个图层显隐；只有已创建到场景里的图层才可操作 */
+function toggleLayer(layer: ProjectLayer): void {
+  if (!isLoaded(layer.path)) return;
+  const visible = isHidden(layer.path);
+  if (visible) hidden.delete(layer.path);
+  else hidden.add(layer.path);
+  emit('toggle-layer', layer.path, visible);
+}
+
+function loadedIn(group: { layers: ProjectLayer[] }): ProjectLayer[] {
+  return group.layers.filter((l) => isLoaded(l.path));
+}
+
+function allVisible(group: { layers: ProjectLayer[] }): boolean {
+  return loadedIn(group).every((l) => !isHidden(l.path));
+}
+
+/** 分组显隐：一次切换本组所有已加载图层 */
+function toggleGroup(group: { layers: ProjectLayer[] }): void {
+  const visible = !allVisible(group);
+  for (const layer of loadedIn(group)) {
+    if (visible) hidden.delete(layer.path);
+    else hidden.add(layer.path);
+    emit('toggle-layer', layer.path, visible);
+  }
 }
 </script>
 
@@ -109,9 +172,21 @@ function isUnreachable(path: string): boolean {
   gap: 6px;
   padding: 7px 10px;
   color: #d0d3d8;
+  cursor: pointer;
+  user-select: none;
 }
 .caret { width: 10px; color: #8a9099; }
 .count { margin-left: auto; color: #8a9099; font-size: 11px; }
+
+.eye {
+  cursor: pointer;
+  color: #9fb6cc;
+  font-size: 12px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.eye:hover { color: #7fb4e8; }
+.eye.disabled { color: #565a61; cursor: not-allowed; }
 
 ul { list-style: none; margin: 0; padding: 0 0 6px 0; }
 li {

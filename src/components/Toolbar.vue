@@ -3,8 +3,9 @@
     <strong>SinianGIS Web</strong>
     <span class="tool-sep"></span>
 
-    <button @click="$emit('open')">打开工程 (.sj)</button>
-    <button @click="$emit('link-local')" title="选择本地目录，按文件名匹配工程里的本地路径（仅 GeoJSON 可解析）">
+    <button @click="$emit('open')" title="也可以直接把 .sj 文件拖进窗口">打开工程 (.sj)</button>
+    <span class="muted drop-hint">或拖入 .sj</span>
+    <button @click="$emit('link-local')" title="选择本地目录，按文件名匹配工程里的本地路径（支持 GeoJSON 与 GeoTIFF）">
       关联本地数据
     </button>
     <button @click="$emit('open-demo')">打开示例</button>
@@ -46,4 +47,5 @@ defineEmits<{
 <style scoped>
 button.active { background: #d9534f; border-color: #d9534f; color: #fff; }
 button:disabled { opacity: 0.45; cursor: default; }
+.drop-hint { font-size: 11px; }
 </style>

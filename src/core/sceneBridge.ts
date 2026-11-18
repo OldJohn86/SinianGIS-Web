@@ -22,6 +22,15 @@ export function isWebAccessible(path: string): boolean {
   return /^https?:\/\//i.test(path);
 }
 
+/**
+ * 图层路径 -> 场景对象 id。
+ *
+ * 稳定映射（同一路径永远同一 id），图层树切换显隐时用它找回场景对象。
+ */
+export function sceneObjectIdForLayer(path: string): string {
+  return `layer-${hash(path)}`;
+}
+
 interface CreatedItem {
   id: string;
   kind: ProjectLayer['kind'];
@@ -81,7 +90,7 @@ function buildSceneObjectJson(
   layer: ProjectLayer,
   localData?: unknown,
 ): Record<string, unknown> | null {
-  const id = `layer-${hash(layer.path)}`;
+  const id = sceneObjectIdForLayer(layer.path);
   const base = { id, name: layer.name, show: true };
 
   // 本地 GeoJSON：直接把解析后的对象传给 ESGeoJson（它的 url 支持对象形式），

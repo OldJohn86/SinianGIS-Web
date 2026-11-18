@@ -18,6 +18,7 @@ await build({
     join(ROOT, 'src/types/sj.ts'),
     join(ROOT, 'src/core/localData.ts'),
     join(ROOT, 'src/core/viewpoints.ts'),
+    join(ROOT, 'src/core/sceneBridge.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -29,6 +30,7 @@ await build({
 const sj = await import(pathToFileURL(join(OUT, 'types/sj.js')).href);
 const ld = await import(pathToFileURL(join(OUT, 'core/localData.js')).href);
 const vp = await import(pathToFileURL(join(OUT, 'core/viewpoints.js')).href);
+const sb = await import(pathToFileURL(join(OUT, 'core/sceneBridge.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -116,6 +118,15 @@ const withVp = sj.normalizeProject({
 eq('initialPose: 取第一个有效视点',
   vp.initialPoseOf(withVp).position, [110, 20, 100]);
 eq('initialPose: 无工程返回 null', vp.initialPoseOf(null), null);
+// ---------- sceneBridge.ts ----------
+eq('isWebAccessible: https', sb.isWebAccessible('https://a/b.tif'), true);
+eq('isWebAccessible: 本地路径', sb.isWebAccessible('C:/a/b.tif'), false);
+eq('sceneObjectId: 同一路径稳定',
+  sb.sceneObjectIdForLayer('C:/a/b.tif'), sb.sceneObjectIdForLayer('C:/a/b.tif'));
+eq('sceneObjectId: 不同路径不同 id',
+  sb.sceneObjectIdForLayer('C:/a/b.tif') !== sb.sceneObjectIdForLayer('C:/a/c.tif'), true);
+eq('sceneObjectId: 前缀', sb.sceneObjectIdForLayer('C:/a/b.tif').startsWith('layer-'), true);
+
 eq('DEFAULT_POSE 与 SinianGIS 一致',
   [vp.DEFAULT_POSE.position[0], vp.DEFAULT_POSE.position[1], vp.DEFAULT_POSE.distance, vp.DEFAULT_POSE.pitch],
   [112.637113, 26.939324, 20000000, -90]);
