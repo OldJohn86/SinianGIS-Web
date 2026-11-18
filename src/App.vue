@@ -99,6 +99,7 @@ queueMicrotask(async () => {
   // 暴露调试句柄：便于在控制台排查，也用于自动化验证相机位置
   (window as unknown as { __sinian?: unknown }).__sinian = {
     objm,
+    measure,
     getCamera: () => readCamera(),
     gotoViewPoint,
   };

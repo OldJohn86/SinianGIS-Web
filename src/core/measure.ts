@@ -128,11 +128,38 @@ export class MeasureController {
     }
   }
 
-  /** 当前累计距离（米） */
+  /**
+   * 当前累计距离（米）。
+   *
+   * 自己按大圆距离逐段累加，而不是读 ESDistanceMeasurement.distance：
+   * 后者要等 EarthSDK 内部异步刷新，刚布完第二个点时还是 undefined，
+   * 会导致工具栏短暂不显示（且不保证何时回调）。
+   */
+  private distanceMeters(): number {
+    const R = 6371008.8;
+    const rad = Math.PI / 180;
+    let total = 0;
+    for (let i = 1; i < this.points.length; i++) {
+      const [lon1, lat1] = this.points[i - 1];
+      const [lon2, lat2] = this.points[i];
+      const dLat = (lat2 - lat1) * rad;
+      const dLon = (lon2 - lon1) * rad;
+      const a = Math.sin(dLat / 2) ** 2
+        + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+      total += 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+    return total;
+  }
+
+  /** 当前累计距离（米），供调试/测试读取 */
+  get distance(): number {
+    return this.points.length < 2 ? 0 : this.distanceMeters();
+  }
+
   summary(): string {
     if (this.points.length < 2) return '';
-    const d = this.current?.distance;
-    if (typeof d !== 'number' || !isFinite(d)) return '';
+    const d = this.distanceMeters();
+    if (!isFinite(d)) return '';
     return d >= 1000 ? `距离 ${(d / 1000).toFixed(3)} km` : `距离 ${d.toFixed(1)} m`;
   }
 

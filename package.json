@@ -18,6 +18,10 @@
     "geotiff": "^3.0.5",
     "vue": "^3.5.45"
   },
+  "overrides": {
+    "@cesium/engine": "26.3.0",
+    "@cesium/widgets": "16.2.0"
+  },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.4",
     "puppeteer-core": "^25.17.0",

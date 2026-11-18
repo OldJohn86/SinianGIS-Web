@@ -30,7 +30,7 @@ npm run build && npm run preview
 | 图层树 | ✅ | 按影像/地形/矢量/倾斜摄影分组 |
 | **视点恢复** | ✅ | 打开工程自动飞到 `.sj` 里保存的视点；图层树中点击视点可跳转 |
 | 关联本地数据 | ✅ | 支持 GeoJSON 与 GeoTIFF（见下方能力边界） |
-| 距离测量 | ⚠️ 未验证 | 左键布点、右键清空；需真实鼠标交互验证 |
+| 距离测量 | ✅ | 左键布点、右键清空；工具栏实时显示累计距离（已用真实鼠标事件验证） |
 | 单元测试 | ✅ | `npm test`（24 项，覆盖 .sj 解析、本地匹配、视点换算） |
 
 ### 本地数据能力边界
@@ -59,6 +59,7 @@ npm run build && npm run preview
 ```js
 __sinian.getCamera()        // { lon, lat, height, pitch }
 __sinian.gotoViewPoint('名字')  // 跳到某个视点
+__sinian.measure            // 测量控制器（points / distance / summary()）
 __sinian.objm               // EarthSDK3 的对象管理器
 ```
 
@@ -91,18 +92,30 @@ SinianGIS 存的是**本机绝对路径**（`C:/...`），浏览器访问不到�
 
 ## 已知问题与踩坑记录
 
-### 1. Vite 依赖预构建的配置约束（已解决）
+### 1. dev 模式依赖预构建（已解决）
 
-早期 `npm run dev` 会报 `No matching export in @cesium/engine` 或
-`does not provide an export named 'default'`（fast-deep-equal / mersenne-twister 等）。
+早期 `npm run dev` 会报两类错：
 
-**原因**：`cesium` 内部有大量深路径/非 ESM 导出，预构建会失败；而 `earthsdk3` 的
-部分传递依赖是 CJS，必须预构建成 ESM 才能被浏览器直接加载。
+- `No matching export in @cesium/engine for import "AttributeCompression"` 等 65 项
+- `does not provide an export named 'default'`（`fast-deep-equal`、`mersenne-twister`、
+  `urijs`、`grapheme-splitter`、`bitmap-sdf`、`lerc`、`nosleep.js` 等 CJS 包）
 
-**现状**：`vite.config.ts` 采用「排除 `cesium` + 预构建 `earthsdk3`/`earthsdk3-cesium`
-及其 CJS 依赖」的组合，**dev 与生产构建均已验证通过**。
-如果升级 `earthsdk3*`/`cesium` 后再次出现同类报错，按报错包名补进
-`optimizeDeps.include`；不要预构建 `cesium` 本身。
+**原因**：
+
+1. `cesium@1.145` 的依赖写的是 `@cesium/engine: ^26.3.0`，npm 会装到 **26.5.0**
+   （对应更新的 Cesium），而 26.5.0 删掉了旧版仍在 re-export 的十几个内部符号。
+   生产构建的 Rollup 对未使用的 re-export 宽容，dev 的 esbuild 预构建直接报错。
+2. `earthsdk3` 的部分传递依赖是 CJS，必须预构建成 ESM 才能被浏览器加载。
+
+**解决**：
+
+- `package.json` 用 `overrides` 把 `@cesium/engine` 钉在 `26.3.0`、
+  `@cesium/widgets` 钉在 `16.2.0`
+- `vite.config.ts` 预构建全部依赖（不再排除 `cesium`），并把上述 CJS 包显式列入
+  `optimizeDeps.include`
+
+**升级 `cesium` / `earthsdk3*` 后**若再现同类报错，先核对 engine/widgets 版本是否匹配，
+再按报错包名补 `optimizeDeps.include`。
 
 ### 2. Cesium ion token 过期导致 401
 

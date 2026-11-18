@@ -8,18 +8,28 @@ export default defineConfig({
     host: true,
     port: 5173,
   },
-  // Cesium 内部有大量深路径/非 ESM 导出，预构建会报 "No matching export"，
-  // 所以只排除 cesium。earthsdk3* 是正常的 ESM 产物，必须让 Vite 预构建，
-  // 否则其 CJS 依赖（如 fast-deep-equal）会因缺少 default 导出而失败。
+  // 全部依赖都预构建成 ESM。
+  //
+  // 注意 `package.json` 的 overrides 把 @cesium/engine 钉在 26.3.0：
+  // cesium@1.145 的依赖写的是 ^26.3.0，npm 默认会装到 26.5.0（对应更新的
+  // Cesium），而 26.5.0 删掉了旧版本仍在 re-export 的内部符号
+  // （AttributeCompression、各 *GeometryLibrary 等）。生产构建的 Rollup
+  // 对未使用的 re-export 较宽容，dev 的 esbuild 预构建则直接报
+  // "No matching export in @cesium/engine"。升级 cesium 时请同步核对两者。
   optimizeDeps: {
-    exclude: ['cesium'],
-    // 部分运维依赖是 CJS（fast-deep-equal、mersenne-twister 等），
+    exclude: [],
+    // 部分传递依赖是 CJS（fast-deep-equal、mersenne-twister、urijs 等），
     // 显式让 Vite 预构建成 ESM，否则浏览器会报 "does not provide an export named 'default'"
     include: [
       'earthsdk3',
       'earthsdk3-cesium',
       'fast-deep-equal',
       'mersenne-twister',
+      'urijs',
+      'grapheme-splitter',
+      'bitmap-sdf',
+      'lerc',
+      'nosleep.js',
     ],
   },
 });
