@@ -1,5 +1,10 @@
 import { reactive } from 'vue';
 import { normalizeProject, type NormalizedProject } from '../types/sj';
+import {
+  browserStorage,
+  loadPersistedProjects,
+  savePersistedProjects,
+} from './persist';
 
 /**
  * 多工程状态。
@@ -13,12 +18,32 @@ export interface ProjectState {
   activeKey: string | null;
 }
 
+/** 刷新后恢复上次打开的工程（只恢复 .sj JSON，本地文件需重新关联） */
+const storage = browserStorage();
+const persisted = loadPersistedProjects(storage);
+if (persisted.projects.length > 0) {
+  console.info(`[SinianGIS-Web] 已从本地存储恢复 ${persisted.projects.length} 个工程`);
+}
+
 export const projectState = reactive<ProjectState>({
-  projects: [],
-  activeKey: null,
+  projects: persisted.projects,
+  activeKey: persisted.activeKey,
 });
 
 let counter = 0;
+
+/** 生成不冲突的工程 key（恢复的工程可能已占用同名序号） */
+function nextKey(title: string): string {
+  let key: string;
+  do {
+    key = `${title}#${++counter}`;
+  } while (projectState.projects.some((p) => p.key === key));
+  return key;
+}
+
+function persist(): void {
+  savePersistedProjects(projectState.projects, projectState.activeKey, storage);
+}
 
 /** 从 .sj 文本导入一个工程；key 用文件名 + 序号，避免同名冲突 */
 export function importProjectFromText(text: string, fileName: string): NormalizedProject {
@@ -29,10 +54,11 @@ export function importProjectFromText(text: string, fileName: string): Normalize
     throw new Error(`不是合法的 JSON：${(e as Error).message}`);
   }
   const title = fileName.replace(/\.sj$/i, '');
-  const key = `${title}#${++counter}`;
+  const key = nextKey(title);
   const project = normalizeProject(raw, key, title);
   projectState.projects.push(project);
   projectState.activeKey = key;
+  persist();
   return project;
 }
 
@@ -41,10 +67,12 @@ export function addProject(project: NormalizedProject): void {
   // 避免示例工程重复叠加
   if (projectState.projects.some((p) => p.key === project.key)) {
     projectState.activeKey = project.key;
+    persist();
     return;
   }
   projectState.projects.push(project);
   projectState.activeKey = project.key;
+  persist();
 }
 
 export function closeProject(key: string): void {
@@ -56,6 +84,7 @@ export function closeProject(key: string): void {
       ? projectState.projects[Math.min(i, projectState.projects.length - 1)].key
       : null;
   }
+  persist();
 }
 
 export function activeProject(): NormalizedProject | null {

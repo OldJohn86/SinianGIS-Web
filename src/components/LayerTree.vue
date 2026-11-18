@@ -39,6 +39,10 @@
         </ul>
       </div>
 
+      <div v-if="unreachable.length" class="notice">
+        本地文件不会随工程保存，请点工具栏「关联本地数据」重新选择目录。
+      </div>
+
       <div v-if="project.viewPoints.length" class="group">
         <div class="group-head"><span class="caret">▾</span><span>视点</span>
           <span class="count">{{ project.viewPoints.length }}</span>
@@ -209,6 +213,17 @@ li:hover { background: #2f3136; }
 .clickable { cursor: pointer; }
 .clickable:hover .hint { opacity: 1; }
 .hint { margin-left: auto; font-size: 10.5px; color: #7fb4e8; opacity: 0.6; }
+
+.notice {
+  margin: 8px 10px;
+  padding: 7px 8px;
+  border: 1px solid #5c4a22;
+  border-radius: 4px;
+  background: #2e2718;
+  color: #e0a33a;
+  line-height: 1.5;
+  font-size: 11.5px;
+}
 
 .warn {
   margin-left: auto;

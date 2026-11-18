@@ -113,7 +113,28 @@ queueMicrotask(async () => {
     getCamera: () => readCamera(),
     gotoViewPoint,
   };
+
+  // 刷新后恢复上次打开的工程。activeKey 在模块加载时已由 localStorage 恢复，
+  // 但 Vue 的 watch 不监听初始值，所以这里显式应用一次。
+  // createCesiumViewer 之后 activeViewer 可能还没就绪，轮询等待后再应用。
+  applyRestoredProject();
 });
+
+/** 把刷新前打开的工程/视点恢复到场景；等待 viewer 就绪，最多约 5 秒 */
+function applyRestoredProject(attempt = 0): void {
+  const project = activeProject();
+  if (!project) return;
+  const av = (objm as unknown as {
+    activeViewer?: { viewer?: { scene?: unknown } };
+  }).activeViewer;
+  // 只判断 activeViewer 不够：刷新时包装对象已存在，但内部 Cesium Viewer
+  // 还没创建，changeToRotatePoint 会抛 "viewer is undefined!" 并静默失效。
+  if (!av?.viewer?.scene) {
+    if (attempt < 50) setTimeout(() => applyRestoredProject(attempt + 1), 100);
+    return;
+  }
+  applyProject(project);
+}
 
 /** 读取当前相机（经纬度/高度/俯仰/视距）；不可用时返回 null */
 function readCamera(): {
@@ -198,6 +219,7 @@ function applyProject(project: NormalizedProject | null) {
   const result = loadProjectIntoScene(objm, project, localData);
   unreachable.value = result.unreachable;
   loadedPaths.value = result.created;
+  createdItems = result.items;
   console.info(
     `[SinianGIS-Web] 工程「${project.title}」: 已加载 ${result.created.length} 个图层, ` +
       `${result.unreachable.length} 个不可用（本地路径或浏览器不支持的类型）`,

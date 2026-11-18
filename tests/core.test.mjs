@@ -20,6 +20,7 @@ await build({
     join(ROOT, 'src/core/viewpoints.ts'),
     join(ROOT, 'src/core/sceneBridge.ts'),
     join(ROOT, 'src/core/shapefile.ts'),
+    join(ROOT, 'src/core/persist.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -33,6 +34,7 @@ const ld = await import(pathToFileURL(join(OUT, 'core/localData.js')).href);
 const vp = await import(pathToFileURL(join(OUT, 'core/viewpoints.js')).href);
 const sb = await import(pathToFileURL(join(OUT, 'core/sceneBridge.js')).href);
 const shp = await import(pathToFileURL(join(OUT, 'core/shapefile.js')).href);
+const ps = await import(pathToFileURL(join(OUT, 'core/persist.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -171,6 +173,64 @@ eq('shapefile: 要素数', parsed.features.length, 1);
 eq('shapefile: 几何类型', parsed.features[0].geometry.type, 'LineString');
 eq('shapefile: 首点坐标',
   parsed.features[0].geometry.coordinates[0].map((v) => +v.toFixed(3)), [120, 30]);
+
+// ---------- persist.ts ----------
+class MemoryStorage {
+  constructor(initial) { this.map = new Map(Object.entries(initial ?? {})); }
+  getItem(k) { return this.map.has(k) ? this.map.get(k) : null; }
+  setItem(k, v) { this.map.set(k, String(v)); }
+  removeItem(k) { this.map.delete(k); }
+}
+
+eq('persist: 空存储返回空状态', ps.loadPersistedProjects(new MemoryStorage()),
+  { projects: [], activeKey: null });
+
+const mem = new MemoryStorage();
+const p1 = sj.normalizeProject({ LocalImage: ['C:/d/a.tif'], ViewPoints: [] }, 'p1#1', 'p1');
+const p2 = sj.normalizeProject({ LocalVector: ['C:/d/b.shp'] }, 'p2#1', 'p2');
+ps.savePersistedProjects([p1, p2], 'p2#1', mem);
+const restored = ps.loadPersistedProjects(mem);
+eq('persist: 恢复工程数', restored.projects.length, 2);
+eq('persist: 恢复标题', restored.projects.map((p) => p.title), ['p1', 'p2']);
+eq('persist: 恢复图层类型', restored.projects[1].layers.map((l) => l.kind), ['vector']);
+eq('persist: 恢复 activeKey', restored.activeKey, 'p2#1');
+eq('persist: 往返内容一致',
+  JSON.stringify(restored.projects[0]), JSON.stringify(p1));
+
+eq('persist: 坏 JSON 忽略',
+  ps.loadPersistedProjects(new MemoryStorage({ [ps.STORAGE_KEY]: '{oops' })),
+  { projects: [], activeKey: null });
+eq('persist: 版本不符忽略',
+  ps.loadPersistedProjects(new MemoryStorage({
+    [ps.STORAGE_KEY]: JSON.stringify({ version: 2, activeKey: null, projects: [] }),
+  })), { projects: [], activeKey: null });
+
+const broken = new MemoryStorage({
+  [ps.STORAGE_KEY]: JSON.stringify({
+    version: 1,
+    activeKey: 'missing#1',
+    projects: [
+      { key: 'ok#1', title: 'ok', raw: { LocalImage: ['C:/a.tif'] } },
+      { key: 1, title: 'bad-key', raw: {} },
+      { key: 'bad#1', title: 'bad-raw', raw: [] },
+    ],
+  }),
+});
+const brokenOut = ps.loadPersistedProjects(broken);
+eq('persist: 跳过损坏记录', brokenOut.projects.map((p) => p.title), ['ok']);
+eq('persist: activeKey 失效时取最后一个', brokenOut.activeKey, 'ok#1');
+
+const many = Array.from({ length: 25 }, (_, i) =>
+  sj.normalizeProject({ LocalImage: [`C:/d/${i}.tif`] }, `p${i}#1`, `p${i}`));
+const manyStore = new MemoryStorage();
+ps.savePersistedProjects(many, 'p24#1', manyStore);
+const manyOut = ps.loadPersistedProjects(manyStore);
+eq('persist: 最多保留 20 个', manyOut.projects.length, 20);
+eq('persist: 保留最新的', manyOut.projects.at(-1).title, 'p24');
+eq('persist: 淘汰最旧的', manyOut.projects[0].title, 'p5');
+
+ps.clearPersistedProjects(manyStore);
+eq('persist: 清空', ps.loadPersistedProjects(manyStore).projects.length, 0);
 
 // ---------- sceneBridge.ts ----------
 eq('isWebAccessible: https', sb.isWebAccessible('https://a/b.tif'), true);

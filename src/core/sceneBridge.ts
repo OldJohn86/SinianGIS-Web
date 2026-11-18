@@ -15,6 +15,8 @@ import type { NormalizedProject, ProjectLayer } from '../types/sj';
 export interface LoadResult {
   created: string[];
   unreachable: ProjectLayer[];
+  /** 创建出来的场景项，切换/关闭工程时用于销毁 */
+  items: CreatedItem[];
 }
 
 /** 判断路径是否是 Web 端可直接访问的 URL */
@@ -31,9 +33,7 @@ export function sceneObjectIdForLayer(path: string): string {
   return `layer-${hash(path)}`;
 }
 
-interface CreatedItem {
-  id: string;
-  kind: ProjectLayer['kind'];
+export interface CreatedItem {
   path: string;
   /** 保留树项引用，销毁时必须用它（API 只提供 destroySceneObjectTreeItem） */
   treeItem?: unknown;
@@ -71,19 +71,16 @@ export function loadProjectIntoScene(
         json as Parameters<typeof objm.sceneTree.createSceneObjectTreeItemFromJson>[0],
       );
       created.push(layer.path);
-      items.push({ id: json.id as string, kind: layer.kind, path: layer.path, treeItem });
+      items.push({ path: layer.path, treeItem });
     } catch (e) {
       console.warn(`[sceneBridge] 创建图层失败: ${layer.path}`, e);
       unreachable.push(layer);
     }
   }
 
-  // 工程里没有视点时，把相机飞到第一个成功加载的影像图层范围
-  if (project.viewPoints.length === 0 && items.length > 0) {
-    flyToFirstLayer(objm, items);
-  }
-
-  return { created, unreachable };
+  // 相机统一由工程视点/默认视点决定，不对图层调用 flyTo：
+  // 它会覆盖视点，且在刷新恢复时存在竞态。
+  return { created, unreachable, items };
 }
 
 function buildSceneObjectJson(
@@ -159,18 +156,6 @@ function buildSceneObjectJson(
       };
     default:
       return null;
-  }
-}
-
-function flyToFirstLayer(objm: ESObjectsManager, items: CreatedItem[]): void {
-  const first = items.find((i) => i.kind === 'image') ?? items[0];
-  try {
-    // EarthSDK3 的对象有 flyTo 能力，但签名随版本变化；
-    // 这里保守处理：失败不影响加载。
-    const obj = objm.getSceneObjectById(first.id) as { flyTo?: (d: number) => void } | undefined;
-    obj?.flyTo?.(1.5);
-  } catch (e) {
-    console.warn('[sceneBridge] flyTo 失败', e);
   }
 }
 
