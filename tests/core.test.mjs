@@ -19,6 +19,7 @@ await build({
     join(ROOT, 'src/core/localData.ts'),
     join(ROOT, 'src/core/viewpoints.ts'),
     join(ROOT, 'src/core/sceneBridge.ts'),
+    join(ROOT, 'src/core/shapefile.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -31,6 +32,7 @@ const sj = await import(pathToFileURL(join(OUT, 'types/sj.js')).href);
 const ld = await import(pathToFileURL(join(OUT, 'core/localData.js')).href);
 const vp = await import(pathToFileURL(join(OUT, 'core/viewpoints.js')).href);
 const sb = await import(pathToFileURL(join(OUT, 'core/sceneBridge.js')).href);
+const shp = await import(pathToFileURL(join(OUT, 'core/shapefile.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -80,7 +82,8 @@ throws('normalize: 拒绝数组根节点', () => sj.normalizeProject([], 'k', 'T
 eq('classify: geojson 可用', ld.classify('a.geojson').ok, true);
 eq('classify: tif 支持（geotiff.js 解析）', ld.classify('a.tif').ok, true);
 eq('classify: img 不支持', ld.classify('a.img').ok, false);
-eq('classify: shp 不支持', ld.classify('a.shp').ok, false);
+eq('classify: shp 支持（shpjs 解析）', ld.classify('a.shp').ok, true);
+eq('classify: dxf 不支持', ld.classify('a.dxf').ok, false);
 eq('classify: png 无地理参考', ld.classify('a.png').ok, false);
 eq('fileNameOf', ld.fileNameOf('C:/x/y/z.geojson'), 'z.geojson');
 
@@ -118,6 +121,57 @@ const withVp = sj.normalizeProject({
 eq('initialPose: 取第一个有效视点',
   vp.initialPoseOf(withVp).position, [110, 20, 100]);
 eq('initialPose: 无工程返回 null', vp.initialPoseOf(null), null);
+// ---------- shapefile ----------
+const shpFiles = [
+  mkFile('roads.shp'), mkFile('ROADS.DBF'), mkFile('roads.prj'), mkFile('other.dbf'),
+];
+const sib = ld.findShapefileSiblings(shpFiles, 'roads.shp');
+eq('shapefile siblings: dbf 大小写不敏感', sib.dbf?.name, 'ROADS.DBF');
+eq('shapefile siblings: prj', sib.prj?.name, 'roads.prj');
+eq('shapefile siblings: 无 cpg', sib.cpg, undefined);
+eq('shapefile siblings: 不串到 other.dbf', sib.dbf?.name === 'ROADS.DBF', true);
+
+/** 手工构造一个两点折线 Shapefile（WGS84 经纬度） */
+function makePolylineShp(points) {
+  const parts = 1;
+  const content = 4 + 32 + 4 + 4 + 4 * parts + 16 * points.length;
+  const buf = new ArrayBuffer(100 + 8 + content);
+  const dv = new DataView(buf);
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  dv.setInt32(0, 9994, false);
+  dv.setInt32(24, buf.byteLength / 2, false);
+  dv.setInt32(28, 1000, true);
+  dv.setInt32(32, 3, true); // PolyLine
+  bbox.forEach((v, i) => dv.setFloat64(36 + i * 8, v, true));
+  dv.setInt32(100, 1, false); // record number
+  dv.setInt32(104, content / 2, false); // content length (16-bit words)
+  let o = 108;
+  dv.setInt32(o, 3, true); o += 4;
+  bbox.forEach((v) => { dv.setFloat64(o, v, true); o += 8; });
+  dv.setInt32(o, parts, true); o += 4;
+  dv.setInt32(o, points.length, true); o += 4;
+  dv.setInt32(o, 0, true); o += 4;
+  for (const [x, y] of points) {
+    dv.setFloat64(o, x, true); o += 8;
+    dv.setFloat64(o, y, true); o += 8;
+  }
+  return buf;
+}
+
+const WGS84_WKT = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",'
+  + 'SPHEROID["WGS_1984",6378137.0,298.257223563]],'
+  + 'PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+const polyShp = new File([makePolylineShp([[120, 30], [121, 31]])], 'roads.shp');
+const polyPrj = new File([WGS84_WKT], 'roads.prj');
+const parsed = await shp.loadShapefile([polyShp, polyPrj], polyShp);
+eq('shapefile: FeatureCollection', parsed.type, 'FeatureCollection');
+eq('shapefile: 要素数', parsed.features.length, 1);
+eq('shapefile: 几何类型', parsed.features[0].geometry.type, 'LineString');
+eq('shapefile: 首点坐标',
+  parsed.features[0].geometry.coordinates[0].map((v) => +v.toFixed(3)), [120, 30]);
+
 // ---------- sceneBridge.ts ----------
 eq('isWebAccessible: https', sb.isWebAccessible('https://a/b.tif'), true);
 eq('isWebAccessible: 本地路径', sb.isWebAccessible('C:/a/b.tif'), false);

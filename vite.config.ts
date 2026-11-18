@@ -30,6 +30,7 @@ export default defineConfig({
       'bitmap-sdf',
       'lerc',
       'nosleep.js',
+      'shpjs',
     ],
   },
 });

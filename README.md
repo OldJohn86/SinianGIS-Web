@@ -33,9 +33,9 @@ npm run build && npm run preview
 | **视点恢复** | ✅ | 打开工程自动飞到 `.sj` 里保存的视点；图层树中点击视点可跳转 |
 | **保存视点** | ✅ | 把当前视角存为工程视点；应用视点后为静态视角，不会自动环绕 |
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
-| 关联本地数据 | ✅ | 支持 GeoJSON 与 GeoTIFF（见下方能力边界） |
+| 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile 与 GeoTIFF（见下方能力边界） |
 | 距离测量 | ✅ | 左键布点、右键清空；工具栏实时显示累计距离（已用真实鼠标事件验证） |
-| 单元测试 | ✅ | `npm test`（35 项，覆盖 .sj 解析、本地匹配、视点换算、图层 id） |
+| 单元测试 | ✅ | `npm test`（44 项，覆盖 .sj 解析、本地匹配、Shapefile 解析、视点换算、图层 id） |
 
 ### 本地数据能力边界
 
@@ -44,9 +44,10 @@ npm run build && npm run preview
 | 类型 | 能否加载 | 说明 |
 |---|---|---|
 | GeoJSON (`.geojson`/`.json`) | ✅ | 直接解析上图 |
+| **Shapefile (`.shp`)** | ✅ | shpjs 解析；按同名自动匹配 `.dbf`/`.prj`/`.cpg` |
 | **GeoTIFF (`.tif`/`.tiff`)** | ✅ | geotiff.js 解析 → 转 PNG → 单张影像显示 |
 | ERDAS IMG (`.img`) | ❌ | 请转 GeoTIFF |
-| Shapefile (`.shp`) / DXF | ❌ | 需先转 GeoJSON |
+| DXF | ❌ | 需先转 GeoJSON 或 Shapefile |
 | 单张图片 (`.png`/`.jpg`) | ❌ | 运行期无地理参考（GeoTIFF 自带参考，所以可用） |
 | 倾斜摄影目录 | ❌ | 需先转 3D Tiles |
 
@@ -55,6 +56,11 @@ npm run build && npm run preview
 - 必须是**经纬度坐标**（EPSG:4326）；投影坐标（UTM/WebMercator）会明确报错，不做重投影
 - 超过 4096px 会被缩放至 4096，避免爆显存
 - `.sj` 里的**地形**（`LocalTerrain`）用 GeoTIFF 时只能作为影像叠加，**不产生真实高程**
+
+**Shapefile 的注意事项**：
+- 需要把同目录的 `.dbf`（属性）和 `.prj`（坐标系）一起选进来，按文件名（大小写不敏感）自动匹配
+- 有 `.prj` 时会从投影坐标反算到 WGS84；没有 `.prj` 则按经纬度直接使用
+- 目前渲染为默认样式的 GeoJSON，不读取 SinianGIS 的矢量样式
 
 ### 调试句柄
 

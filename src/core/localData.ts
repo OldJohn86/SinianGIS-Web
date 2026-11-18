@@ -8,8 +8,10 @@
  *
  * 能力边界（务必诚实，不做无声失败）：
  *   - ✅ 矢量：.geojson / .json —— 直接读文本并解析为对象
- *   - ✅ 影像/地形：单张图片（png/jpg）—— URL.createObjectURL 后作为图层 URL
- *   - ❌ GeoTIFF（.tif/.tiff/.img）—— 浏览器端没有 GDAL，**不支持**
+ *   - ✅ 矢量：.shp —— 用 shpjs 解析，自动匹配同目录的 .dbf/.prj/.cpg
+ *   - ✅ 影像/地形：.tif/.tiff —— 用 geotiff.js 解析后作为单张影像
+ *   - ❌ ERDAS IMG（.img）—— 浏览器端没有 GDAL，需要转换
+ *   - ❌ DXF —— 需要转换
  *   - ❌ 倾斜摄影目录（.osgb 集合）—— 需要先转 3D Tiles
  */
 
@@ -53,8 +55,9 @@ export function classify(path: string): { ok: boolean; reason?: string } {
   if (['.img'].includes(ext)) {
     return { ok: false, reason: 'ERDAS IMG 暂不支持，请转成 GeoTIFF' };
   }
-  if (['.shp', '.dxf'].includes(ext)) {
-    return { ok: false, reason: 'Shapefile/DXF 需先转为 GeoJSON' };
+  if (ext === '.shp') return { ok: true };
+  if (ext === '.dxf') {
+    return { ok: false, reason: 'DXF 暂不支持，请转为 GeoJSON 或 Shapefile' };
   }
   if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
     return { ok: false, reason: '单张图片没有地理参考，无法定位到地球' };
@@ -88,6 +91,32 @@ export function matchAssets(paths: string[], files: File[]): LocalAsset[] {
     }
     return { originalPath, file, status: 'ok' as const };
   });
+}
+
+/** 去掉扩展名的文件名（大小写不敏感匹配用） */
+function baseNameOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return (dot > 0 ? name.substring(0, dot) : name).toLowerCase();
+}
+
+/**
+ * 找到与 .shp 同目录、同名的附属文件。
+ *
+ * Shapefile 是多个文件组成的数据集：几何在 .shp，
+ * 属性在 .dbf，坐标系在 .prj，编码提示在 .cpg。
+ * 用户在目录选择器里通常会把它们一起选进来。
+ */
+export function findShapefileSiblings<T extends { name: string }>(
+  files: T[],
+  shpName: string,
+): { dbf?: T; prj?: T; cpg?: T } {
+  const base = baseNameOf(shpName);
+  const want = (f: T, ext: string) => baseNameOf(f.name) === base && extOf(f.name) === ext;
+  return {
+    dbf: files.find((f) => want(f, '.dbf')),
+    prj: files.find((f) => want(f, '.prj')),
+    cpg: files.find((f) => want(f, '.cpg')),
+  };
 }
 
 /** 读取 GeoJSON 文件内容 */

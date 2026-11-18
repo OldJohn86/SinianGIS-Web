@@ -59,6 +59,7 @@ import {
 } from './core/sceneBridge';
 import { matchAssets, readJson } from './core/localData';
 import { loadGeoTiff } from './core/geotiff';
+import { loadShapefile } from './core/shapefile';
 import {
   toCameraPose,
   makeViewPoint,
@@ -239,6 +240,10 @@ async function linkLocalData() {
               `[GeoTIFF] ${a.file.name}: ${gt.originalWidth}×${gt.originalHeight} ` +
                 `-> ${gt.width}×${gt.height}, bbox=${gt.bboxDegrees.join(',')}`,
             );
+          } else if (ext === '.shp') {
+            const geojson = await loadShapefile(files, a.file);
+            localData.set(a.originalPath, geojson);
+            console.info(`[Shapefile] ${a.file.name}: ${geojson.features.length} 个要素`);
           } else {
             localData.set(a.originalPath, await readJson(a.file));
           }
