@@ -9,6 +9,12 @@
       关联本地数据
     </button>
     <button @click="$emit('open-demo')">打开示例</button>
+    <button :disabled="projectCount === 0" @click="$emit('save-sj')" title="把当前工程导出为 .sj 文件">
+      保存 .sj
+    </button>
+    <button :disabled="projectCount === 0" @click="$emit('save-viewpoint')" title="把当前视角存为工程视点">
+      存视点
+    </button>
 
     <span class="tool-sep"></span>
 
@@ -38,6 +44,8 @@ defineEmits<{
   open: [];
   'open-demo': [];
   'link-local': [];
+  'save-sj': [];
+  'save-viewpoint': [];
   'toggle-measure': [];
   'measure-clear': [];
   'toggle-tree': [];

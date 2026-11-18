@@ -127,6 +127,27 @@ eq('sceneObjectId: 不同路径不同 id',
   sb.sceneObjectIdForLayer('C:/a/b.tif') !== sb.sceneObjectIdForLayer('C:/a/c.tif'), true);
 eq('sceneObjectId: 前缀', sb.sceneObjectIdForLayer('C:/a/b.tif').startsWith('layer-'), true);
 
+const pose = {
+  position: [120, 30, 100], distance: 5000, heading: -10, pitch: -45,
+};
+eq('makeViewPoint: 字段映射', vp.makeViewPoint('v', pose), {
+  name: 'v',
+  vp: {
+    focalPointX: 120, focalPointY: 30, focalPointZ: 100,
+    heading: 350, pitch: -45, range: 5000,
+  },
+});
+eq('makeViewPoint: 往返一致',
+  vp.toCameraPose(vp.makeViewPoint('v', pose)),
+  { position: [120, 30, 100], distance: 5000, heading: 350, pitch: -45 });
+eq('makeViewPoint: 俯仰角 >0 拒绝',
+  vp.makeViewPoint('v', { ...pose, pitch: 10 }), null);
+eq('makeViewPoint: range<=0 拒绝',
+  vp.makeViewPoint('v', { ...pose, distance: 0 }), null);
+eq('makeViewPoint: 经纬度越界拒绝',
+  vp.makeViewPoint('v', { ...pose, position: [200, 30, 0] }), null);
+eq('makeViewPoint: 空名称拒绝', vp.makeViewPoint('  ', pose), null);
+
 eq('DEFAULT_POSE 与 SinianGIS 一致',
   [vp.DEFAULT_POSE.position[0], vp.DEFAULT_POSE.position[1], vp.DEFAULT_POSE.distance, vp.DEFAULT_POSE.pitch],
   [112.637113, 26.939324, 20000000, -90]);

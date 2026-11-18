@@ -5,6 +5,8 @@
       @open="openSj"
       @open-demo="openDemo"
       @link-local="linkLocalData"
+      @save-sj="saveSj"
+      @save-viewpoint="saveViewPoint"
       @toggle-measure="toggleMeasure"
       @measure-clear="clearMeasure"
       @toggle-tree="showTree = !showTree"
@@ -34,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { onBeforeUnmount, ref, shallowRef, triggerRef, watch } from 'vue';
 import { ESObjectsManager } from 'earthsdk3';
 import { ESCesiumViewer } from 'earthsdk3-cesium';
 import Toolbar from './components/Toolbar.vue';
@@ -46,6 +48,7 @@ import {
   closeProject,
   activeProject,
   addProject,
+  serializeProject,
 } from './core/projectStore';
 import { createDemoProject } from './core/demoProject';
 import {
@@ -58,6 +61,7 @@ import { matchAssets, readJson } from './core/localData';
 import { loadGeoTiff } from './core/geotiff';
 import {
   toCameraPose,
+  makeViewPoint,
   initialPoseOf,
   DEFAULT_POSE,
   type CameraPose,
@@ -137,6 +141,14 @@ function readCamera(): {
 /** 本地已解析的 GeoJSON：工程路径 -> 对象 */
 const localData = new Map<string, unknown>();
 
+/**
+ * 视点应用后的 orbitPeriod（秒）。
+ *
+ * EarthSDK3 的 changeToRotatePoint 会按该周期持续自动环绕；而 .sj 的视点
+ * 是静态视角，传 60 会让相机在打开工程后慢慢转走。取极大值以冻结环绕。
+ */
+const STATIC_ORBIT_PERIOD = 1e9;
+
 /** 把相机飞到指定视点（对齐 SinianGIS 的 Viewpoint 语义） */
 function applyPose(pose: CameraPose | null) {
   if (!pose) return;
@@ -149,7 +161,9 @@ function applyPose(pose: CameraPose | null) {
     };
   }).activeViewer;
   try {
-    viewer?.changeToRotatePoint?.(pose.position, pose.distance, 60, pose.heading, pose.pitch);
+    viewer?.changeToRotatePoint?.(
+      pose.position, pose.distance, STATIC_ORBIT_PERIOD, pose.heading, pose.pitch,
+    );
   } catch (e) {
     console.warn('[viewpoint] 应用视点失败', e);
   }
@@ -293,6 +307,78 @@ function toggleLayer(path: string, visible: boolean): void {
     | { show?: boolean }
     | undefined;
   if (obj) obj.show = visible;
+}
+
+/** 把当前工程导出为 .sj 文件（保留原始字段结构） */
+function saveSj(): void {
+  const project = current.value;
+  if (!project) {
+    alert('请先打开一个工程');
+    return;
+  }
+  const blob = new Blob([serializeProject(project)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${project.title || 'project'}.sj`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * 把当前视角存为工程视点（.sj 的 ViewPoints 项）。
+ *
+ * osgEarth 视点的焦点是相机看向的地面点，不是相机位置：
+ * 取屏幕中心与地球的交点作为 focalPoint，相机到它的距离作为 range。
+ */
+function saveViewPoint(): void {
+  const project = current.value;
+  if (!project) {
+    alert('请先打开一个工程');
+    return;
+  }
+  const viewer = (objm as unknown as { activeViewer?: { viewer?: any } }).activeViewer?.viewer;
+  const Cesium = (window as unknown as { Cesium?: any }).Cesium;
+  if (!viewer || !Cesium) {
+    alert('地球尚未就绪，请稍后再试');
+    return;
+  }
+
+  const cam = viewer.camera;
+  const canvas = viewer.canvas;
+  const center = new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2);
+  const target = cam.pickEllipsoid(center, viewer.scene.globe.ellipsoid);
+  if (!target) {
+    alert('当前视角没有对准地球，无法保存视点');
+    return;
+  }
+
+  const carto = Cesium.Cartographic.fromCartesian(target);
+  const range = Cesium.Cartesian3.distance(cam.positionWC, target);
+  const defaultName = `视点 ${project.viewPoints.length + 1}`;
+  const name = (prompt('视点名称', defaultName) ?? '').trim();
+  if (!name) return;
+
+  const vp = makeViewPoint(name, {
+    position: [
+      Cesium.Math.toDegrees(carto.longitude),
+      Cesium.Math.toDegrees(carto.latitude),
+      carto.height,
+    ],
+    distance: range,
+    heading: Cesium.Math.toDegrees(cam.heading),
+    pitch: Math.min(0, Cesium.Math.toDegrees(cam.pitch)),
+  });
+  if (!vp) {
+    alert('相机参数无效，未保存视点');
+    return;
+  }
+
+  project.viewPoints.push(vp);
+  triggerRef(current);
+  console.info(`[SinianGIS-Web] 已保存视点「${name}」:`, vp.vp);
 }
 
 /** 把 .sj 文件直接拖进窗口打开 */

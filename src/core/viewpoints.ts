@@ -47,6 +47,36 @@ export function toCameraPose(vp: SjViewPoint): CameraPose | null {
 }
 
 /**
+ * 把当前相机参数保存成 .sj 视点（toCameraPose 的逆过程）。
+ *
+ * 数据不合理时返回 null（不写入工程文件）：
+ *   - 经纬度越界、range 非正、俯仰角超出 [-90, 0]
+ * 说明：目标点在地球背面/天空时，调用方应先确认 pickEllipsoid 命中。
+ */
+export function makeViewPoint(name: string, pose: CameraPose): SjViewPoint | null {
+  const trimmed = (name ?? '').trim();
+  if (!trimmed || !pose) return null;
+  const [lon, lat, alt] = pose.position ?? [];
+  if (!isFinite(lon) || !isFinite(lat)) return null;
+  if (Math.abs(lon) > 180 || Math.abs(lat) > 90) return null;
+  if (!isFinite(pose.distance) || pose.distance <= 0) return null;
+  if (!isFinite(pose.heading) || !isFinite(pose.pitch)) return null;
+  if (pose.pitch < -90 || pose.pitch > 0) return null;
+
+  return {
+    name: trimmed,
+    vp: {
+      focalPointX: lon,
+      focalPointY: lat,
+      focalPointZ: isFinite(alt) ? alt : 0,
+      heading: ((pose.heading % 360) + 360) % 360,
+      pitch: pose.pitch,
+      range: pose.distance,
+    },
+  };
+}
+
+/**
  * 工程级初始视角：优先用第一个有效视点，
  * 否则兜底到 SinianGIS 的默认视角（中国区域、全球视距）。
  */
