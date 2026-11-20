@@ -21,7 +21,12 @@
           >{{ allVisible(group) ? '◉' : '◌' }}</span>
         </div>
         <ul v-show="!group.collapsed">
-          <li v-for="layer in group.layers" :key="layer.path" :title="layer.path">
+          <li
+            v-for="layer in group.layers"
+            :key="layer.path"
+            :title="isLoaded(layer.path) ? `${layer.path}\n双击定位` : layer.path"
+            @dblclick="locate(layer)"
+          >
             <span
               class="eye"
               :class="{ disabled: !isLoaded(layer.path) }"
@@ -78,6 +83,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   viewpoint: [name: string];
   'toggle-layer': [path: string, visible: boolean];
+  locate: [path: string];
 }>();
 
 const collapsed = reactive<Record<string, boolean>>({});
@@ -119,6 +125,11 @@ function isHidden(path: string): boolean {
 
 function toggleCollapse(kind: string): void {
   collapsed[kind] = !collapsed[kind];
+}
+
+/** 双击图层：只有已加载的图层能定位 */
+function locate(layer: ProjectLayer): void {
+  if (isLoaded(layer.path)) emit('locate', layer.path);
 }
 
 /** 切换单个图层显隐；只有已创建到场景里的图层才可操作 */

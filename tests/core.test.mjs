@@ -21,6 +21,8 @@ await build({
     join(ROOT, 'src/core/sceneBridge.ts'),
     join(ROOT, 'src/core/shapefile.ts'),
     join(ROOT, 'src/core/persist.ts'),
+    join(ROOT, 'src/core/format.ts'),
+    join(ROOT, 'src/core/geo.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -35,6 +37,8 @@ const vp = await import(pathToFileURL(join(OUT, 'core/viewpoints.js')).href);
 const sb = await import(pathToFileURL(join(OUT, 'core/sceneBridge.js')).href);
 const shp = await import(pathToFileURL(join(OUT, 'core/shapefile.js')).href);
 const ps = await import(pathToFileURL(join(OUT, 'core/persist.js')).href);
+const fmt = await import(pathToFileURL(join(OUT, 'core/format.js')).href);
+const geo = await import(pathToFileURL(join(OUT, 'core/geo.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -231,6 +235,80 @@ eq('persist: 淘汰最旧的', manyOut.projects[0].title, 'p5');
 
 ps.clearPersistedProjects(manyStore);
 eq('persist: 清空', ps.loadPersistedProjects(manyStore).projects.length, 0);
+
+// ---------- format.ts ----------
+eq('formatLonLat: 6 位小数', fmt.formatLonLat(112.6371134, 26.9393244), '112.637113, 26.939324');
+eq('formatLonLat: 非法输入', fmt.formatLonLat(NaN, 1), '—');
+eq('formatHeight: 米', fmt.formatHeight(12.34), '12.3 m');
+eq('formatHeight: 千米', fmt.formatHeight(1234), '1.23 km');
+eq('formatHeight: 空值', fmt.formatHeight(null), '—');
+eq('formatHeight: 浮点负零', fmt.formatHeight(-0.0001), '0.0 m');
+
+// ---------- geo.ts ----------
+eq('bbox: FeatureCollection LineString', geo.bboxOfGeoJson({
+  type: 'FeatureCollection',
+  features: [{
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: [[120, 30], [122, 31]] },
+  }],
+}), [120, 30, 122, 31]);
+eq('bbox: Polygon 嵌套坐标', geo.bboxOfGeoJson({
+  type: 'Polygon',
+  coordinates: [[[116, 39], [117, 39], [117, 40], [116, 39]]],
+}), [116, 39, 117, 40]);
+eq('bbox: GeometryCollection', geo.bboxOfGeoJson({
+  type: 'GeometryCollection',
+  geometries: [
+    { type: 'Point', coordinates: [110, 20] },
+    { type: 'Point', coordinates: [112, 24] },
+  ],
+}), [110, 20, 112, 24]);
+eq('bbox: 无有效坐标', geo.bboxOfGeoJson({ type: 'Point', coordinates: [999, 999] }), null);
+eq('bbox: 非对象', geo.bboxOfGeoJson(null), null);
+const roundBox = (b) => b.map((v) => +v.toFixed(4));
+eq('expandBBox: 正常范围不变', roundBox(geo.expandBBox([120, 30, 121, 31])), [120, 30, 121, 31]);
+eq('expandBBox: 单点撑开 0.02°', roundBox(geo.expandBBox([120, 30, 120, 30])),
+  [119.99, 29.99, 120.01, 30.01]);
+eq('expandBBox: 高纬钳制', roundBox(geo.expandBBox([0, 89.95, 1, 89.95])),
+  [0, 89.94, 1, 89.9]);
+
+const fakeCesium = {
+  Cartesian2: class { constructor(x, y) { this.x = x; this.y = y; } },
+  Math: { toDegrees: (r) => (r * 180) / Math.PI },
+  Cartographic: {
+    fromCartesian: () => ({ longitude: Math.PI / 2, latitude: Math.PI / 6, height: 123 }),
+  },
+};
+const viewerPick = {
+  scene: { pickPosition: () => ({}), globe: { ellipsoid: {} } },
+  camera: { pickEllipsoid: () => undefined },
+};
+const viewerFallback = {
+  scene: { pickPosition: () => undefined, globe: { ellipsoid: {} } },
+  camera: { pickEllipsoid: () => ({}) },
+};
+const viewerMiss = {
+  scene: { pickPosition: () => undefined, globe: { ellipsoid: {} } },
+  camera: { pickEllipsoid: () => undefined },
+};
+const viewerThrows = {
+  scene: { pickPosition: () => ({}), globe: { ellipsoid: {} } },
+  camera: { pickEllipsoid: () => { throw new Error('no ellipsoid'); } },
+};
+const roundCursor = (r) => r && ({
+  lon: +r.lon.toFixed(6), lat: +r.lat.toFixed(6), height: +r.height.toFixed(6),
+});
+eq('pickCursor: 回退 pickPosition',
+  roundCursor(geo.pickCursor(viewerPick, fakeCesium, 10, 20)),
+  { lon: 90, lat: 30, height: 123 });
+eq('pickCursor: pickEllipsoid 优先',
+  roundCursor(geo.pickCursor(viewerFallback, fakeCesium, 0, 0)),
+  { lon: 90, lat: 30, height: 123 });
+eq('pickCursor: pickEllipsoid 抛错时回退',
+  roundCursor(geo.pickCursor(viewerThrows, fakeCesium, 0, 0)),
+  { lon: 90, lat: 30, height: 123 });
+eq('pickCursor: 未命中返回 null', geo.pickCursor(viewerMiss, fakeCesium, 0, 0), null);
+eq('pickCursor: 无 viewer 返回 null', geo.pickCursor(null, fakeCesium, 0, 0), null);
 
 // ---------- sceneBridge.ts ----------
 eq('isWebAccessible: https', sb.isWebAccessible('https://a/b.tif'), true);

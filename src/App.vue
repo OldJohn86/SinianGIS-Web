@@ -29,9 +29,12 @@
         :loaded="loadedPaths"
         @viewpoint="gotoViewPoint"
         @toggle-layer="toggleLayer"
+        @locate="locateLayer"
       />
       <div class="viewport" ref="viewportRef"></div>
     </div>
+
+    <StatusBar :cursor="cursorInfo" :project-count="projectState.projects.length" />
   </div>
 </template>
 
@@ -42,6 +45,7 @@ import { ESCesiumViewer } from 'earthsdk3-cesium';
 import Toolbar from './components/Toolbar.vue';
 import TabBar from './components/TabBar.vue';
 import LayerTree from './components/LayerTree.vue';
+import StatusBar from './components/StatusBar.vue';
 import {
   projectState,
   importProjectFromText,
@@ -60,6 +64,13 @@ import {
 import { matchAssets, readJson } from './core/localData';
 import { loadGeoTiff } from './core/geotiff';
 import { loadShapefile } from './core/shapefile';
+import {
+  bboxOfGeoJson,
+  expandBBox,
+  pickCursor,
+  type CursorInfo,
+  type GeoBBox,
+} from './core/geo';
 import {
   toCameraPose,
   makeViewPoint,
@@ -89,6 +100,8 @@ const objm = new ESObjectsManager(ESCesiumViewer);
 const measure = new MeasureController(objm);
 const measuring = ref(false);
 const measureSummary = ref('');
+/** 光标下的经纬度/高程（状态栏显示） */
+const cursorInfo = ref<CursorInfo | null>(null);
 
 let createdItems: Parameters<typeof clearCreatedItems>[1] = [];
 
@@ -105,6 +118,8 @@ queueMicrotask(async () => {
   measure.onChange = (text) => {
     measureSummary.value = text;
   };
+  viewportRef.value.addEventListener('pointermove', onPointerMove);
+  viewportRef.value.addEventListener('pointerleave', onPointerLeave);
 
   // 暴露调试句柄：便于在控制台排查，也用于自动化验证相机位置
   (window as unknown as { __sinian?: unknown }).__sinian = {
@@ -134,6 +149,76 @@ function applyRestoredProject(attempt = 0): void {
     return;
   }
   applyProject(project);
+}
+
+/** 光标移动节流：一个动画帧最多拾取一次 */
+let cursorRaf = 0;
+
+function onPointerMove(e: PointerEvent): void {
+  if (cursorRaf) return;
+  // 事件坐标要立刻取出，等 rAF 时再用就不可靠了
+  const clientX = e.clientX;
+  const clientY = e.clientY;
+  cursorRaf = requestAnimationFrame(() => {
+    cursorRaf = 0;
+    const el = viewportRef.value;
+    const viewer = (objm as unknown as { activeViewer?: { viewer?: unknown } }).activeViewer?.viewer;
+    const Cesium = (window as unknown as { Cesium?: unknown }).Cesium;
+    if (!el || !viewer || !Cesium) return;
+    const rect = el.getBoundingClientRect();
+    cursorInfo.value = pickCursor(
+      viewer, Cesium, clientX - rect.left, clientY - rect.top,
+    );
+  });
+}
+
+function onPointerLeave(): void {
+  cursorInfo.value = null;
+}
+
+/** 双击图层：把相机飞到该图层范围 */
+function locateLayer(path: string): void {
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
+    | { url?: unknown; rectangle?: unknown; flyTo?: (duration?: number) => void }
+    | undefined;
+  const av = (objm as unknown as {
+    activeViewer?: {
+      changeToMap?: () => void;
+      viewer?: { camera?: any };
+    };
+  }).activeViewer;
+  const Cesium = (window as unknown as { Cesium?: any }).Cesium;
+
+  // 本地 GeoJSON：自己算经纬度包围盒，比对象自带的 flyTo 更可靠
+  const fromGeoJson = obj?.url && typeof obj.url === 'object'
+    ? bboxOfGeoJson(obj.url)
+    : null;
+  // 在线影像：工程 JSON 里通常带 rectangle（度）
+  const rect = Array.isArray(obj?.rectangle) && obj.rectangle.length === 4
+    ? (obj.rectangle as number[])
+    : null;
+  const bbox: GeoBBox | null = fromGeoJson
+    ?? (rect && rect.every((v) => isFinite(v))
+      ? ([rect[0], rect[1], rect[2], rect[3]] as GeoBBox)
+      : null);
+
+  try {
+    // 应用视点后 EarthSDK 处于 RotatePoint 模式，它会每帧重设相机，
+    // 导致 camera.flyTo 无效；先切回 Map 模式（相机位置保持不变）。
+    av?.changeToMap?.();
+    const camera = av?.viewer?.camera;
+    if (bbox && camera && Cesium?.Rectangle) {
+      const b = expandBBox(bbox);
+      camera.flyTo({
+        destination: Cesium.Rectangle.fromDegrees(b[0], b[1], b[2], b[3]),
+        duration: 1.2,
+      });
+      return;
+    }
+    obj?.flyTo?.(1.2);
+  } catch (e) {
+    console.warn('[locate] 图层定位失败', path, e);
+  }
 }
 
 /** 读取当前相机（经纬度/高度/俯仰/视距）；不可用时返回 null */
@@ -430,6 +515,9 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  viewportRef.value?.removeEventListener('pointermove', onPointerMove);
+  viewportRef.value?.removeEventListener('pointerleave', onPointerLeave);
+  if (cursorRaf) cancelAnimationFrame(cursorRaf);
   measure.dispose();
   clearCreatedItems(objm, createdItems);
 });
