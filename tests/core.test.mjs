@@ -26,6 +26,7 @@ await build({
     join(ROOT, 'src/core/basemaps.ts'),
     join(ROOT, 'src/core/style.ts'),
     join(ROOT, 'src/core/share.ts'),
+    join(ROOT, 'src/core/measure.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -45,6 +46,7 @@ const geo = await import(pathToFileURL(join(OUT, 'core/geo.js')).href);
 const bm = await import(pathToFileURL(join(OUT, 'core/basemaps.js')).href);
 const st = await import(pathToFileURL(join(OUT, 'core/style.js')).href);
 const share = await import(pathToFileURL(join(OUT, 'core/share.js')).href);
+const ms = await import(pathToFileURL(join(OUT, 'core/measure.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -353,6 +355,19 @@ st.writeProjectStyles(rawOut, { 'C:/a.shp': st.sanitizeStyle(validStyle) });
 eq('writeProjectStyles: 往返', st.parseProjectStyles(rawOut)['C:/a.shp'].strokeHex, '#00ff00');
 st.writeProjectStyles(rawOut, {});
 eq('writeProjectStyles: 空时删除字段', 'WebStyles' in rawOut, false);
+
+// ---------- measure.ts ----------
+eq('measureDistance: 空/单点', [ms.measureDistance([]), ms.measureDistance([[0, 0, 0]])], [0, 0]);
+eq('measureDistance: 赤道 1° ≈ 111.2 km',
+  +(ms.measureDistance([[0, 0, 0], [1, 0, 0]]) / 1000).toFixed(1), 111.2);
+eq('measureDistance: 同点距离 0',
+  ms.measureDistance([[120, 30, 0], [120, 30, 0]]), 0);
+eq('measureDistance: 跨 180° 经线取短弧',
+  +(ms.measureDistance([[179, 0, 0], [-179, 0, 0]]) / 1000).toFixed(2), 222.39);
+eq('measureDistance: 折线累加',
+  +(ms.measureDistance([[0, 0, 0], [1, 0, 0], [2, 0, 0]]) / 1000).toFixed(2),
+  +((ms.measureDistance([[0, 0, 0], [1, 0, 0]])
+    + ms.measureDistance([[1, 0, 0], [2, 0, 0]])) / 1000).toFixed(2));
 
 // ---------- share.ts ----------
 eq('sanitizeShareUrl: https', share.sanitizeShareUrl('https://e.com/a.sj'),

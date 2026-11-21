@@ -1,4 +1,5 @@
 import type { ESObjectsManager } from 'earthsdk3';
+import { pickCursor } from './geo';
 
 /**
  * 距离测量。
@@ -18,10 +19,36 @@ interface MeasureObject {
   destroy?: () => void;
 }
 
+interface MeasureLabel {
+  text?: string;
+  position?: LonLatAlt;
+  destroy?: () => void;
+}
+
+/** 大圆距离逐段累加（米），与 SinianGIS 的距离语义一致 */
+export function measureDistance(points: LonLatAlt[]): number {
+  const R = 6371008.8;
+  const rad = Math.PI / 180;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [lon1, lat1] = points[i - 1];
+    const [lon2, lat2] = points[i];
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2
+      + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    total += 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  return total;
+}
+
 export class MeasureController {
   private objm: ESObjectsManager;
   private enabled = false;
   private current: MeasureObject | null = null;
+  /** 球面上的距离标签（跟在最后一个测量点上方） */
+  private label: MeasureLabel | null = null;
+  private labelItem: unknown = null;
   private points: LonLatAlt[] = [];
   private handler: ((e: MouseEvent) => void) | null = null;
   private container: HTMLElement | null = null;
@@ -69,7 +96,7 @@ export class MeasureController {
     this.render();
   }
 
-  /** 用 Cesium 的 scene.pickPosition 取世界坐标，再转经纬度 */
+  /** 屏幕坐标 -> 经纬度/高程；与状态栏使用同一套拾取逻辑 */
   private pick(e: MouseEvent): LonLatAlt | null {
     const viewer = (this.objm as unknown as {
       activeViewer?: { viewer?: any };
@@ -78,22 +105,10 @@ export class MeasureController {
     if (!viewer || !Cesium) return null;
 
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const cartesian = viewer.scene?.pickPosition
-      ? viewer.scene.pickPosition(new Cesium.Cartesian2(x, y))
-      : undefined;
-    const pos = cartesian
-      ?? viewer.camera?.pickEllipsoid?.(new Cesium.Cartesian2(x, y), viewer.scene.globe.ellipsoid);
-    if (!pos) return null;
-
-    const carto = Cesium.Cartographic.fromCartesian(pos);
-    return [
-      Cesium.Math.toDegrees(carto.longitude),
-      Cesium.Math.toDegrees(carto.latitude),
-      carto.height,
-    ];
+    const info = pickCursor(
+      viewer, Cesium, e.clientX - rect.left, e.clientY - rect.top,
+    );
+    return info ? [info.lon, info.lat, info.height] : null;
   }
 
   private render(): void {
@@ -104,7 +119,62 @@ export class MeasureController {
     if (this.current) {
       this.current.points = [...this.points];
     }
+    this.updateLabel();
     this.onChange?.(this.summary());
+  }
+
+  /** 在最后一个测量点上方显示距离标签 */
+  private updateLabel(): void {
+    const text = this.summary();
+    const last = this.points[this.points.length - 1];
+    if (!text || !last) {
+      this.destroyLabel();
+      return;
+    }
+    if (!this.label) {
+      try {
+        const item = this.objm.sceneTree.createSceneObjectTreeItemFromJson({
+          type: 'ESTextLabel',
+          id: 'measure-label',
+          name: '测量结果',
+          text,
+          position: last,
+          color: [1, 1, 1, 1],
+          backgroundColor: [0, 0, 0, 0.75],
+          fontSize: 16,
+          sizeByContent: true,
+          anchor: [0.5, 0],
+          padding: [6, 10, 6, 10],
+          borderRadius: [4, 4, 4, 4],
+          show: true,
+        });
+        this.labelItem = item;
+        this.label = (item as unknown as { sceneObject?: MeasureLabel })?.sceneObject ?? null;
+      } catch (e) {
+        console.warn('[measure] 创建距离标签失败', e);
+        return;
+      }
+    }
+    if (this.label) {
+      this.label.text = text;
+      this.label.position = last;
+    }
+  }
+
+  private destroyLabel(): void {
+    try {
+      if (this.labelItem) {
+        this.objm.sceneTree.destroySceneObjectTreeItem(
+          this.labelItem as Parameters<
+            ESObjectsManager['sceneTree']['destroySceneObjectTreeItem']
+          >[0],
+        );
+      }
+    } catch (e) {
+      console.warn('[measure] 销毁距离标签失败', e);
+    }
+    this.labelItem = null;
+    this.label = null;
   }
 
   private createObject(): MeasureObject | null {
@@ -136,19 +206,7 @@ export class MeasureController {
    * 会导致工具栏短暂不显示（且不保证何时回调）。
    */
   private distanceMeters(): number {
-    const R = 6371008.8;
-    const rad = Math.PI / 180;
-    let total = 0;
-    for (let i = 1; i < this.points.length; i++) {
-      const [lon1, lat1] = this.points[i - 1];
-      const [lon2, lat2] = this.points[i];
-      const dLat = (lat2 - lat1) * rad;
-      const dLon = (lon2 - lon1) * rad;
-      const a = Math.sin(dLat / 2) ** 2
-        + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
-      total += 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
-    }
-    return total;
+    return measureDistance(this.points);
   }
 
   /** 当前累计距离（米），供调试/测试读取 */
@@ -165,6 +223,7 @@ export class MeasureController {
 
   clear(): void {
     this.points = [];
+    this.destroyLabel();
     try {
       this.current?.destroy?.();
     } catch {
