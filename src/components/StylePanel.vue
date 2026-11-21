@@ -32,6 +32,23 @@
       />
       <span class="value">{{ Math.round(local.alpha * 100) }}%</span>
     </label>
+
+    <label class="row">
+      <span>标注</span>
+      <select :value="local.labelField ?? ''" @change="onLabelField">
+        <option value="">无</option>
+        <option v-for="field in fields" :key="field" :value="field">{{ field }}</option>
+      </select>
+    </label>
+
+    <label class="row" v-if="local.labelField">
+      <span>字号</span>
+      <input
+        type="range" min="8" max="32" step="1"
+        :value="local.labelSize ?? 14" @input="onNumber('labelSize', $event)"
+      />
+      <span class="value">{{ local.labelSize ?? 14 }}</span>
+    </label>
   </section>
 </template>
 
@@ -42,6 +59,8 @@ import type { VectorStyle } from '../core/style';
 const props = defineProps<{
   path: string;
   style: VectorStyle;
+  /** GeoJSON 属性字段，供「标注」下拉选择 */
+  fields: string[];
 }>();
 
 const emit = defineEmits<{
@@ -65,10 +84,15 @@ function onColor(key: 'strokeHex' | 'fillHex', e: Event): void {
   patch(key, (e.target as HTMLInputElement).value);
 }
 
-function onNumber(key: 'strokeWidth' | 'alpha', e: Event): void {
+function onNumber(key: 'strokeWidth' | 'alpha' | 'labelSize', e: Event): void {
   const value = Number((e.target as HTMLInputElement).value);
   if (!isFinite(value)) return;
   patch(key, value);
+}
+
+function onLabelField(e: Event): void {
+  const value = (e.target as HTMLSelectElement).value;
+  patch('labelField', value || undefined);
 }
 </script>
 
@@ -113,5 +137,15 @@ function onNumber(key: 'strokeWidth' | 'alpha', e: Event): void {
   cursor: pointer;
 }
 .row input[type='range'] { flex: 1 1 auto; min-width: 0; }
+.row select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  background: #2a2b2f;
+  color: #d0d3d8;
+  border: 1px solid #4a4d54;
+  border-radius: 3px;
+  font-size: 11.5px;
+}
 .value { width: 36px; text-align: right; color: #e6e8eb; }
 </style>

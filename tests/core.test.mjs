@@ -339,6 +339,29 @@ eq('sanitizeStyle: 宽度/透明度钳制',
   { strokeHex: '#00ff00', fillHex: '#0000ff', strokeWidth: 20, alpha: 1 });
 eq('sanitizeStyle: 非法六位色值', st.sanitizeStyle({ ...validStyle, strokeHex: 'red' }), null);
 eq('sanitizeStyle: null', st.sanitizeStyle(null), null);
+eq('sanitizeStyle: 标注字段与字号',
+  st.sanitizeStyle({ ...validStyle, labelField: 'NAME', labelSize: 18 }),
+  { strokeHex: '#00ff00', fillHex: '#0000ff', strokeWidth: 6, alpha: 0.5,
+    labelField: 'NAME', labelSize: 18 });
+eq('sanitizeStyle: 字号钳制',
+  st.sanitizeStyle({ ...validStyle, labelField: 'NAME', labelSize: 100 }).labelSize, 32);
+eq('sanitizeStyle: 超长字段丢弃',
+  st.sanitizeStyle({ ...validStyle, labelField: 'x'.repeat(65) }).labelField, undefined);
+
+eq('labelFieldsOfGeoJson: 收集并排序', st.labelFieldsOfGeoJson({
+  type: 'FeatureCollection',
+  features: [
+    { properties: { NAME: 'a', POP: 1 } },
+    { properties: { CODE: 'x' } },
+  ],
+}), ['CODE', 'NAME', 'POP']);
+eq('labelFieldsOfGeoJson: 忽略缺失/非对象', st.labelFieldsOfGeoJson({
+  type: 'FeatureCollection',
+  features: [{}, { properties: null }, { properties: 'x' }],
+}), []);
+eq('labelFieldsOfGeoJson: 非要素集合', st.labelFieldsOfGeoJson({
+  type: 'LineString', coordinates: [],
+}), []);
 
 const rawStyles = {
   WebStyles: {

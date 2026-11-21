@@ -40,6 +40,7 @@
           v-if="selectedStyle && selectedPath"
           :path="selectedPath"
           :style="selectedStyle"
+          :fields="selectedLabelFields"
           @change="applyStyle"
         />
       </LayerTree>
@@ -78,6 +79,7 @@ import {
 import {
   clamp01,
   fillAlpha,
+  labelFieldsOfGeoJson,
   makeColor,
   parseProjectStyles,
   rgbToHex,
@@ -141,6 +143,8 @@ const sharedUrl = parseShareParams(window.location.search, window.location.href)
 /** 当前选中的图层及其矢量样式（图层树底部面板） */
 const selectedPath = ref<string | null>(null);
 const selectedStyle = ref<VectorStyle | null>(null);
+/** 当前选中图层的可用属性字段（标注下拉） */
+const selectedLabelFields = ref<string[]>([]);
 /** 当前工程的图层样式（对应 .sj 扩展字段 WebStyles） */
 const projectStyles: ProjectStyles = {};
 
@@ -291,20 +295,43 @@ function onPointerLeave(): void {
   cursorInfo.value = null;
 }
 
-/** 从场景对象读取当前矢量样式 */
-function styleFromObject(obj: {
+/** 矢量场景对象上会用到的属性（EarthSDK 运行时类型） */
+interface VectorSceneObject {
   strokeColor?: unknown;
   strokeWidth?: unknown;
   fillColor?: unknown;
-}): VectorStyle {
+  url?: unknown;
+  features?: unknown;
+  textProperty?: unknown;
+  textShow?: unknown;
+  textFontSize?: unknown;
+}
+
+/** 从场景对象读取当前矢量样式 */
+function styleFromObject(obj: VectorSceneObject): VectorStyle {
   const sc = Array.isArray(obj.strokeColor) ? (obj.strokeColor as number[]) : [1, 0, 0, 1];
   const fc = Array.isArray(obj.fillColor) ? (obj.fillColor as number[]) : sc;
-  return {
+  const style: VectorStyle = {
     strokeHex: rgbToHex([sc[0] ?? 1, sc[1] ?? 0, sc[2] ?? 0]),
     strokeWidth: typeof obj.strokeWidth === 'number' ? obj.strokeWidth : 2,
     fillHex: rgbToHex([fc[0] ?? 1, fc[1] ?? 0, fc[2] ?? 0]),
     alpha: clamp01(typeof sc[3] === 'number' ? sc[3] : 1),
   };
+  if (typeof obj.textProperty === 'string' && obj.textProperty) {
+    style.labelField = obj.textProperty;
+  }
+  if (typeof obj.textFontSize === 'number') style.labelSize = obj.textFontSize;
+  return style;
+}
+
+/** 取 GeoJSON 属性字段（本地对象直接读 url，在线图层尝试 features） */
+function labelFieldsOf(obj: VectorSceneObject): string[] {
+  try {
+    const source = obj.url && typeof obj.url === 'object' ? obj.url : obj.features;
+    return labelFieldsOfGeoJson(source);
+  } catch {
+    return [];
+  }
 }
 
 /** 单击图层：选中；矢量图层显示样式面板 */
@@ -312,12 +339,14 @@ function selectLayer(path: string): void {
   selectedPath.value = path;
   const layer = current.value?.layers.find((l) => l.path === path);
   const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
-    | { strokeColor?: unknown; strokeWidth?: unknown; fillColor?: unknown }
+    | VectorSceneObject
     | undefined;
   if (!obj || layer?.kind !== 'vector') {
     selectedStyle.value = null;
+    selectedLabelFields.value = [];
     return;
   }
+  selectedLabelFields.value = labelFieldsOf(obj);
   // 优先使用工程里保存的样式，避免面板显示的是图层默认色
   selectedStyle.value = projectStyles[path] ?? styleFromObject(obj);
 }
@@ -325,13 +354,16 @@ function selectLayer(path: string): void {
 /** 把样式写入场景对象（不负责保存） */
 function applyStyleToPath(path: string, style: VectorStyle): void {
   const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
-    | { strokeColor?: unknown; strokeWidth?: unknown; fillColor?: unknown }
+    | VectorSceneObject
     | undefined;
   if (!obj) return;
   try {
     obj.strokeColor = makeColor(style.strokeHex, style.alpha);
     obj.strokeWidth = style.strokeWidth;
     obj.fillColor = makeColor(style.fillHex, fillAlpha(style.alpha));
+    obj.textProperty = style.labelField ?? '';
+    obj.textShow = !!style.labelField;
+    obj.textFontSize = style.labelSize ?? 14;
   } catch (e) {
     console.warn('[style] 应用样式失败', path, e);
   }
@@ -469,6 +501,7 @@ function applyProject(project: NormalizedProject | null) {
   loadedPaths.value = [];
   selectedPath.value = null;
   selectedStyle.value = null;
+  selectedLabelFields.value = [];
   for (const key of Object.keys(projectStyles)) delete projectStyles[key];
   measure.clear();
   measureSummary.value = '';

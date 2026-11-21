@@ -9,6 +9,10 @@ export interface VectorStyle {
   fillHex: string;
   /** 整体透明度 0..1 */
   alpha: number;
+  /** 标注字段（GeoJSON properties 里的属性名）；空表示不标注 */
+  labelField?: string;
+  /** 标注字号 */
+  labelSize?: number;
 }
 
 export const DEFAULT_VECTOR_STYLE: VectorStyle = {
@@ -68,12 +72,46 @@ export function sanitizeStyle(input: unknown): VectorStyle | null {
   if (!strokeHex || !fillHex || !isFiniteNumber(s.strokeWidth) || !isFiniteNumber(s.alpha)) {
     return null;
   }
-  return {
+  const style: VectorStyle = {
     strokeHex,
     fillHex,
     strokeWidth: Math.min(20, Math.max(0.5, s.strokeWidth)),
     alpha: clamp01(s.alpha),
   };
+  if (typeof s.labelField === 'string' && s.labelField.length > 0 && s.labelField.length <= 64) {
+    style.labelField = s.labelField;
+  }
+  if (isFiniteNumber(s.labelSize)) {
+    style.labelSize = Math.min(32, Math.max(8, s.labelSize));
+  }
+  return style;
+}
+
+/**
+ * 从 GeoJSON 里收集可用的属性字段（用于标注下拉）。
+ * 最多扫描 100 个要素、返回 50 个字段，避免超大属性表卡顿。
+ */
+export function labelFieldsOfGeoJson(input: unknown): string[] {
+  if (!input || typeof input !== 'object') return [];
+  const root = input as { type?: unknown; features?: unknown };
+  let features: unknown[] = [];
+  if (root.type === 'FeatureCollection' && Array.isArray(root.features)) {
+    features = root.features;
+  } else if (root.type === 'Feature') {
+    features = [root];
+  }
+
+  const keys = new Set<string>();
+  for (const feature of features.slice(0, 100)) {
+    const props = (feature as { properties?: unknown } | null)?.properties;
+    if (!props || typeof props !== 'object' || Array.isArray(props)) continue;
+    for (const key of Object.keys(props)) {
+      if (key) keys.add(key);
+      if (keys.size >= 50) break;
+    }
+    if (keys.size >= 50) break;
+  }
+  return [...keys].sort();
 }
 
 /**
