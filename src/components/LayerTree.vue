@@ -24,7 +24,9 @@
           <li
             v-for="layer in group.layers"
             :key="layer.path"
-            :title="isLoaded(layer.path) ? `${layer.path}\n双击定位` : layer.path"
+            :class="{ selected: selectedPath === layer.path }"
+            :title="isLoaded(layer.path) ? `${layer.path}\n单击选择，双击定位` : layer.path"
+            @click="select(layer)"
             @dblclick="locate(layer)"
           >
             <span
@@ -66,6 +68,9 @@
         </ul>
       </div>
     </template>
+
+    <!-- 样式面板等附加内容由父组件传入 -->
+    <slot />
   </aside>
 </template>
 
@@ -78,12 +83,15 @@ const props = defineProps<{
   unreachable: ProjectLayer[];
   /** 已成功创建到场景里的图层路径；只有这些才能切换显示 */
   loaded: string[];
+  /** 当前选中的图层路径（决定样式面板显示哪个图层） */
+  selectedPath: string | null;
 }>();
 
 const emit = defineEmits<{
   viewpoint: [name: string];
   'toggle-layer': [path: string, visible: boolean];
   locate: [path: string];
+  'select-layer': [path: string];
 }>();
 
 const collapsed = reactive<Record<string, boolean>>({});
@@ -125,6 +133,11 @@ function isHidden(path: string): boolean {
 
 function toggleCollapse(kind: string): void {
   collapsed[kind] = !collapsed[kind];
+}
+
+/** 单击图层：选中并显示样式面板（只有已加载的图层可操作） */
+function select(layer: ProjectLayer): void {
+  if (isLoaded(layer.path)) emit('select-layer', layer.path);
 }
 
 /** 双击图层：只有已加载的图层能定位 */
@@ -212,6 +225,11 @@ li {
   color: #b8bcc2;
 }
 li:hover { background: #2f3136; }
+li.selected {
+  background: #343a43;
+  color: #fff;
+  box-shadow: inset 2px 0 0 #4a90d9;
+}
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }

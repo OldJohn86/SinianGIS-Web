@@ -30,10 +30,19 @@
         :project="current"
         :unreachable="unreachable"
         :loaded="loadedPaths"
+        :selected-path="selectedPath"
         @viewpoint="gotoViewPoint"
         @toggle-layer="toggleLayer"
         @locate="locateLayer"
-      />
+        @select-layer="selectLayer"
+      >
+        <StylePanel
+          v-if="selectedStyle && selectedPath"
+          :path="selectedPath"
+          :style="selectedStyle"
+          @change="applyStyle"
+        />
+      </LayerTree>
       <div class="viewport" ref="viewportRef"></div>
     </div>
 
@@ -49,6 +58,7 @@ import Toolbar from './components/Toolbar.vue';
 import TabBar from './components/TabBar.vue';
 import LayerTree from './components/LayerTree.vue';
 import StatusBar from './components/StatusBar.vue';
+import StylePanel from './components/StylePanel.vue';
 import {
   projectState,
   importProjectFromText,
@@ -59,6 +69,13 @@ import {
 } from './core/projectStore';
 import { createDemoProject } from './core/demoProject';
 import { basemapById, type BasemapId } from './core/basemaps';
+import {
+  clamp01,
+  fillAlpha,
+  makeColor,
+  rgbToHex,
+  type VectorStyle,
+} from './core/style';
 import {
   clearCreatedItems,
   loadProjectIntoScene,
@@ -110,6 +127,9 @@ const cursorInfo = ref<CursorInfo | null>(null);
 const basemapId = ref<BasemapId>('none');
 const viewerReady = ref(false);
 let basemapItem: unknown = null;
+/** 当前选中的图层及其矢量样式（图层树底部面板） */
+const selectedPath = ref<string | null>(null);
+const selectedStyle = ref<VectorStyle | null>(null);
 
 let createdItems: Parameters<typeof clearCreatedItems>[1] = [];
 
@@ -228,6 +248,53 @@ function onPointerLeave(): void {
   cursorInfo.value = null;
 }
 
+/** 从场景对象读取当前矢量样式 */
+function styleFromObject(obj: {
+  strokeColor?: unknown;
+  strokeWidth?: unknown;
+  fillColor?: unknown;
+}): VectorStyle {
+  const sc = Array.isArray(obj.strokeColor) ? (obj.strokeColor as number[]) : [1, 0, 0, 1];
+  const fc = Array.isArray(obj.fillColor) ? (obj.fillColor as number[]) : sc;
+  return {
+    strokeHex: rgbToHex([sc[0] ?? 1, sc[1] ?? 0, sc[2] ?? 0]),
+    strokeWidth: typeof obj.strokeWidth === 'number' ? obj.strokeWidth : 2,
+    fillHex: rgbToHex([fc[0] ?? 1, fc[1] ?? 0, fc[2] ?? 0]),
+    alpha: clamp01(typeof sc[3] === 'number' ? sc[3] : 1),
+  };
+}
+
+/** 单击图层：选中；矢量图层显示样式面板 */
+function selectLayer(path: string): void {
+  selectedPath.value = path;
+  const layer = current.value?.layers.find((l) => l.path === path);
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
+    | { strokeColor?: unknown; strokeWidth?: unknown; fillColor?: unknown }
+    | undefined;
+  if (!obj || layer?.kind !== 'vector') {
+    selectedStyle.value = null;
+    return;
+  }
+  selectedStyle.value = styleFromObject(obj);
+}
+
+/** 把样式面板的修改应用到 ESGeoJson */
+function applyStyle(style: VectorStyle): void {
+  selectedStyle.value = style;
+  if (!selectedPath.value) return;
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(selectedPath.value)) as
+    | { strokeColor?: unknown; strokeWidth?: unknown; fillColor?: unknown }
+    | undefined;
+  if (!obj) return;
+  try {
+    obj.strokeColor = makeColor(style.strokeHex, style.alpha);
+    obj.strokeWidth = style.strokeWidth;
+    obj.fillColor = makeColor(style.fillHex, fillAlpha(style.alpha));
+  } catch (e) {
+    console.warn('[style] 应用样式失败', e);
+  }
+}
+
 /** 双击图层：把相机飞到该图层范围 */
 function locateLayer(path: string): void {
   const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
@@ -343,6 +410,8 @@ function applyProject(project: NormalizedProject | null) {
   createdItems = [];
   unreachable.value = [];
   loadedPaths.value = [];
+  selectedPath.value = null;
+  selectedStyle.value = null;
   measure.clear();
   measureSummary.value = '';
   current.value = project;

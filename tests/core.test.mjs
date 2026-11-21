@@ -24,6 +24,7 @@ await build({
     join(ROOT, 'src/core/format.ts'),
     join(ROOT, 'src/core/geo.ts'),
     join(ROOT, 'src/core/basemaps.ts'),
+    join(ROOT, 'src/core/style.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -41,6 +42,7 @@ const ps = await import(pathToFileURL(join(OUT, 'core/persist.js')).href);
 const fmt = await import(pathToFileURL(join(OUT, 'core/format.js')).href);
 const geo = await import(pathToFileURL(join(OUT, 'core/geo.js')).href);
 const bm = await import(pathToFileURL(join(OUT, 'core/basemaps.js')).href);
+const st = await import(pathToFileURL(join(OUT, 'core/style.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -311,6 +313,19 @@ eq('pickCursor: pickEllipsoid 抛错时回退',
   { lon: 90, lat: 30, height: 123 });
 eq('pickCursor: 未命中返回 null', geo.pickCursor(viewerMiss, fakeCesium, 0, 0), null);
 eq('pickCursor: 无 viewer 返回 null', geo.pickCursor(null, fakeCesium, 0, 0), null);
+
+// ---------- style.ts ----------
+eq('hexToRgb: #rrggbb', st.hexToRgb('#ff0000'), [1, 0, 0]);
+eq('hexToRgb: #rgb', st.hexToRgb('#0f0'), [0, 1, 0]);
+eq('hexToRgb: 非法回退红色', st.hexToRgb('oops'), [1, 0, 0]);
+eq('rgbToHex: 基本', st.rgbToHex([0, 1, 0]), '#00ff00');
+eq('rgbToHex: 越界钳制', st.rgbToHex([-1, 2, 0.5]), '#00ff80');
+eq('rgbToHex: 往返', st.rgbToHex(st.hexToRgb('#4a90d9')), '#4a90d9');
+eq('makeColor: 带透明度', st.makeColor('#00ff00', 0.5), [0, 1, 0, 0.5]);
+eq('makeColor: 透明度钳制', st.makeColor('#00ff00', 2), [0, 1, 0, 1]);
+eq('clamp01: NaN', st.clamp01(NaN), 1);
+eq('fillAlpha: 35%', st.fillAlpha(1), 0.35);
+eq('默认样式', [st.DEFAULT_VECTOR_STYLE.strokeWidth, st.DEFAULT_VECTOR_STYLE.alpha], [2, 1]);
 
 // ---------- basemaps.ts ----------
 eq('basemap: 定义顺序', bm.BASEMAPS.map((b) => b.id), ['none', 'imagery', 'street']);
