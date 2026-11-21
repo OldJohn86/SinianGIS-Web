@@ -25,6 +25,7 @@ await build({
     join(ROOT, 'src/core/geo.ts'),
     join(ROOT, 'src/core/basemaps.ts'),
     join(ROOT, 'src/core/style.ts'),
+    join(ROOT, 'src/core/share.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -43,6 +44,7 @@ const fmt = await import(pathToFileURL(join(OUT, 'core/format.js')).href);
 const geo = await import(pathToFileURL(join(OUT, 'core/geo.js')).href);
 const bm = await import(pathToFileURL(join(OUT, 'core/basemaps.js')).href);
 const st = await import(pathToFileURL(join(OUT, 'core/style.js')).href);
+const share = await import(pathToFileURL(join(OUT, 'core/share.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -351,6 +353,32 @@ st.writeProjectStyles(rawOut, { 'C:/a.shp': st.sanitizeStyle(validStyle) });
 eq('writeProjectStyles: 往返', st.parseProjectStyles(rawOut)['C:/a.shp'].strokeHex, '#00ff00');
 st.writeProjectStyles(rawOut, {});
 eq('writeProjectStyles: 空时删除字段', 'WebStyles' in rawOut, false);
+
+// ---------- share.ts ----------
+eq('sanitizeShareUrl: https', share.sanitizeShareUrl('https://e.com/a.sj'),
+  'https://e.com/a.sj');
+eq('sanitizeShareUrl: 相对路径转绝对',
+  share.sanitizeShareUrl('/a.sj', 'http://localhost:3000/x'), 'http://localhost:3000/a.sj');
+eq('sanitizeShareUrl: 拒绝 javascript', share.sanitizeShareUrl('javascript:alert(1)'), null);
+eq('sanitizeShareUrl: 拒绝 data', share.sanitizeShareUrl('data:text/plain,x'), null);
+eq('sanitizeShareUrl: 拒绝带凭据',
+  share.sanitizeShareUrl('https://u:p@e.com/a.sj'), null);
+eq('sanitizeShareUrl: 空值', share.sanitizeShareUrl(''), null);
+eq('parseShareParams: 解码参数',
+  share.parseShareParams('?sj=https%3A%2F%2Fe.com%2Fa.sj').sjUrl, 'https://e.com/a.sj');
+eq('parseShareParams: 非法参数', share.parseShareParams('?sj=javascript:alert(1)').sjUrl, null);
+eq('parseShareParams: 无参数', share.parseShareParams('').sjUrl, null);
+eq('fileNameFromUrl: 带查询串', share.fileNameFromUrl('https://e.com/dir/a.sj?x=1'), 'a.sj');
+eq('fileNameFromUrl: 无扩展名补 .sj', share.fileNameFromUrl('https://e.com/dir/road'), 'road.sj');
+eq('fileNameFromUrl: URL 解码', share.fileNameFromUrl('https://e.com/dir/%E4%B8%AD.sj'), '中.sj');
+eq('fileNameFromUrl: 目录默认名', share.fileNameFromUrl('https://e.com/dir/'), 'shared.sj');
+
+const sharedProjects = [
+  { key: 'a#1', title: 'a', layers: [], viewPoints: [], raw: { SourceUrl: 'https://e.com/a.sj' } },
+  { key: 'b#1', title: 'b', layers: [], viewPoints: [], raw: {} },
+];
+eq('findSharedProject: 命中', share.findSharedProject(sharedProjects, 'https://e.com/a.sj')?.key, 'a#1');
+eq('findSharedProject: 未命中', share.findSharedProject(sharedProjects, 'https://e.com/x.sj'), null);
 
 // ---------- basemaps.ts ----------
 eq('basemap: 定义顺序', bm.BASEMAPS.map((b) => b.id), ['none', 'imagery', 'street']);

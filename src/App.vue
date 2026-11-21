@@ -71,6 +71,11 @@ import {
 import { createDemoProject } from './core/demoProject';
 import { basemapById, type BasemapId } from './core/basemaps';
 import {
+  fileNameFromUrl,
+  findSharedProject,
+  parseShareParams,
+} from './core/share';
+import {
   clamp01,
   fillAlpha,
   makeColor,
@@ -131,6 +136,8 @@ const cursorInfo = ref<CursorInfo | null>(null);
 const basemapId = ref<BasemapId>('none');
 const viewerReady = ref(false);
 let basemapItem: unknown = null;
+/** 分享链接 `?sj=<url>`（非法/无则为 null） */
+const sharedUrl = parseShareParams(window.location.search, window.location.href).sjUrl;
 /** 当前选中的图层及其矢量样式（图层树底部面板） */
 const selectedPath = ref<string | null>(null);
 const selectedStyle = ref<VectorStyle | null>(null);
@@ -168,7 +175,37 @@ queueMicrotask(async () => {
   // createCesiumViewer 之后 activeViewer 可能还没就绪，轮询等待后再应用。
   waitViewerReady();
   applyRestoredProject();
+  importSharedProject();
 });
+
+/** 打开分享链接里的在线工程；同一 URL 不会重复导入 */
+function importSharedProject(attempt = 0): void {
+  if (!sharedUrl) return;
+  const existing = findSharedProject(projectState.projects, sharedUrl);
+  if (existing) {
+    if (projectState.activeKey !== existing.key) projectState.activeKey = existing.key;
+    return;
+  }
+  if (!viewerReady.value) {
+    if (attempt < 50) setTimeout(() => importSharedProject(attempt + 1), 100);
+    return;
+  }
+  fetch(sharedUrl, { credentials: 'omit' })
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    })
+    .then((text) => {
+      const project = importProjectFromText(text, fileNameFromUrl(sharedUrl));
+      (project.raw as { SourceUrl?: string }).SourceUrl = sharedUrl;
+      persistProjects();
+      console.info(`[SinianGIS-Web] 已从分享链接加载 ${sharedUrl}`);
+    })
+    .catch((e: Error) => {
+      console.warn('[share] 加载分享工程失败', e);
+      alert(`分享链接打开失败：${e.message}`);
+    });
+}
 
 /** 等待内部 Cesium Viewer 就绪（底图下拉据此启用） */
 function waitViewerReady(attempt = 0): void {

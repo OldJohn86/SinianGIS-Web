@@ -43,12 +43,26 @@ npm run build && npm run preview
 **部署后的限制**：`.sj` 里记录的是本机绝对路径（`C:/...`），浏览器访问不到；
 需要把数据放到 HTTP 服务，或在页面里用「关联本地数据」现场选择文件。
 
+### 分享链接
+
+在地址后加 `?sj=<工程 URL>` 可直接打开在线工程：
+
+```text
+https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
+```
+
+- 只接受 `http(s)`，拒绝 `javascript:`/`data:` 与带用户名密码的 URL
+- 目标服务器需要允许 CORS（浏览器 `fetch` 限制）
+- 同一 URL 刷新后不会重复打开（工程原始 JSON 里记录 `SourceUrl`）
+- 工程里引用的图层同样要是可访问的 `http(s)` 地址
+
 ## 功能
 
 | 功能 | 状态 | 说明 |
 |---|---|---|
 | 三维地球 + 在线影像 | ✅ | ArcGIS World Imagery |
 | 打开 `.sj` 工程 | ✅ | 解析 SinianGIS 的工程 JSON |
+| 分享链接 | ✅ | `?sj=<url>` 直接打开在线工程（http/https，需 CORS；同一链接不重复导入） |
 | 多工程标签页 | ✅ | 切换 / 关闭 |
 | 图层树 | ✅ | 按影像/地形/矢量/倾斜摄影分组，分组可折叠 |
 | 在线底图 | ✅ | 无 / 影像 / 街道（ArcGIS），独立于工程图层，切换工程不丢失 |
@@ -63,7 +77,7 @@ npm run build && npm run preview
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile 与 GeoTIFF（见下方能力边界） |
 | 距离测量 | ✅ | 左键布点、右键清空；工具栏实时显示累计距离（已用真实鼠标事件验证） |
-| 单元测试 | ✅ | `npm test`（102 项，覆盖 .sj 解析、本地匹配、Shapefile 解析、视点换算、持久化、坐标/包围盒、底图、样式及样式持久化、图层 id） |
+| 单元测试 | ✅ | `npm test`（117 项，覆盖 .sj 解析、本地匹配、Shapefile 解析、视点换算、持久化、坐标/包围盒、底图、样式、分享链接、图层 id） |
 
 ### 本地数据能力边界
 
