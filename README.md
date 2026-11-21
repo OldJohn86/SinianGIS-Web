@@ -20,6 +20,29 @@ npm run build && npm run preview
 
 打开浏览器后点「**打开示例**」即可看到地球。
 
+## 部署
+
+`npm run build` 产出纯静态的 `dist/`，可放到任意静态服务器。
+默认 `base=/`；设置环境变量 `VITE_BASE=./` 会生成相对路径产物（见下方 Pages 配置）。
+
+**GitHub Pages（已配置自动部署）**
+
+仓库自带 `.github/workflows/deploy.yml`，推送到 `main` 后会自动执行
+`npm test` → `npm run build` → 部署。首次使用时在仓库
+**Settings → Pages → Source** 选择 **GitHub Actions** 即可。
+
+构建使用相对路径（`VITE_BASE=./`），项目站点
+`https://<user>.github.io/<repo>/` 和用户站点 `https://<user>.github.io/`
+都适用。
+
+**Vercel / Netlify**
+
+- Build command：`npm run build`
+- Output directory：`dist`
+
+**部署后的限制**：`.sj` 里记录的是本机绝对路径（`C:/...`），浏览器访问不到；
+需要把数据放到 HTTP 服务，或在页面里用「关联本地数据」现场选择文件。
+
 ## 功能
 
 | 功能 | 状态 | 说明 |
