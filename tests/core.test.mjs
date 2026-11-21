@@ -23,6 +23,7 @@ await build({
     join(ROOT, 'src/core/persist.ts'),
     join(ROOT, 'src/core/format.ts'),
     join(ROOT, 'src/core/geo.ts'),
+    join(ROOT, 'src/core/basemaps.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -39,6 +40,7 @@ const shp = await import(pathToFileURL(join(OUT, 'core/shapefile.js')).href);
 const ps = await import(pathToFileURL(join(OUT, 'core/persist.js')).href);
 const fmt = await import(pathToFileURL(join(OUT, 'core/format.js')).href);
 const geo = await import(pathToFileURL(join(OUT, 'core/geo.js')).href);
+const bm = await import(pathToFileURL(join(OUT, 'core/basemaps.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -309,6 +311,14 @@ eq('pickCursor: pickEllipsoid 抛错时回退',
   { lon: 90, lat: 30, height: 123 });
 eq('pickCursor: 未命中返回 null', geo.pickCursor(viewerMiss, fakeCesium, 0, 0), null);
 eq('pickCursor: 无 viewer 返回 null', geo.pickCursor(null, fakeCesium, 0, 0), null);
+
+// ---------- basemaps.ts ----------
+eq('basemap: 定义顺序', bm.BASEMAPS.map((b) => b.id), ['none', 'imagery', 'street']);
+eq('basemap: 影像 URL', bm.basemapById('imagery').url.includes('World_Imagery/MapServer'), true);
+eq('basemap: 街道 URL', bm.basemapById('street').url.includes('World_Street_Map'), true);
+eq('basemap: none 无 URL', bm.basemapById('none').url, undefined);
+eq('basemap: 未知 id 回退', bm.basemapById('bad').id, 'none');
+eq('basemap: null 回退', bm.basemapById(null).id, 'none');
 
 // ---------- sceneBridge.ts ----------
 eq('isWebAccessible: https', sb.isWebAccessible('https://a/b.tif'), true);

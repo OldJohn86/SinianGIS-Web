@@ -12,6 +12,9 @@
       @toggle-tree="showTree = !showTree"
       :measuring="measuring"
       :measure-summary="measureSummary"
+      :basemap="basemapId"
+      :basemap-disabled="!viewerReady"
+      @basemap="applyBasemap"
     />
 
     <TabBar
@@ -55,6 +58,7 @@ import {
   serializeProject,
 } from './core/projectStore';
 import { createDemoProject } from './core/demoProject';
+import { basemapById, type BasemapId } from './core/basemaps';
 import {
   clearCreatedItems,
   loadProjectIntoScene,
@@ -102,6 +106,10 @@ const measuring = ref(false);
 const measureSummary = ref('');
 /** 光标下的经纬度/高程（状态栏显示） */
 const cursorInfo = ref<CursorInfo | null>(null);
+/** 在线底图（独立于工程图层） */
+const basemapId = ref<BasemapId>('none');
+const viewerReady = ref(false);
+let basemapItem: unknown = null;
 
 let createdItems: Parameters<typeof clearCreatedItems>[1] = [];
 
@@ -132,8 +140,52 @@ queueMicrotask(async () => {
   // 刷新后恢复上次打开的工程。activeKey 在模块加载时已由 localStorage 恢复，
   // 但 Vue 的 watch 不监听初始值，所以这里显式应用一次。
   // createCesiumViewer 之后 activeViewer 可能还没就绪，轮询等待后再应用。
+  waitViewerReady();
   applyRestoredProject();
 });
+
+/** 等待内部 Cesium Viewer 就绪（底图下拉据此启用） */
+function waitViewerReady(attempt = 0): void {
+  const av = (objm as unknown as { activeViewer?: { viewer?: { scene?: unknown } } })
+    .activeViewer;
+  if (av?.viewer?.scene) {
+    viewerReady.value = true;
+    return;
+  }
+  if (attempt < 50) setTimeout(() => waitViewerReady(attempt + 1), 100);
+}
+
+/** 切换在线底图；底图独立于工程图层，切换工程不会销毁 */
+function applyBasemap(id: string): void {
+  const def = basemapById(id);
+  basemapId.value = def.id;
+  clearBasemap();
+  if (!def.url) return;
+  try {
+    basemapItem = objm.sceneTree.createSceneObjectTreeItemFromJson({
+      id: 'basemap-layer',
+      name: `底图：${def.label}`,
+      type: 'ESImageryLayer',
+      url: def.url,
+      rectangle: [-180, -90, 180, 90],
+      show: true,
+    });
+  } catch (e) {
+    console.warn('[basemap] 创建底图失败', def.id, e);
+  }
+}
+
+function clearBasemap(): void {
+  if (!basemapItem) return;
+  try {
+    objm.sceneTree.destroySceneObjectTreeItem(
+      basemapItem as Parameters<typeof objm.sceneTree.destroySceneObjectTreeItem>[0],
+    );
+  } catch (e) {
+    console.warn('[basemap] 销毁底图失败', e);
+  }
+  basemapItem = null;
+}
 
 /** 把刷新前打开的工程/视点恢复到场景；等待 viewer 就绪，最多约 5 秒 */
 function applyRestoredProject(attempt = 0): void {
@@ -518,6 +570,7 @@ onBeforeUnmount(() => {
   viewportRef.value?.removeEventListener('pointermove', onPointerMove);
   viewportRef.value?.removeEventListener('pointerleave', onPointerLeave);
   if (cursorRaf) cancelAnimationFrame(cursorRaf);
+  clearBasemap();
   measure.dispose();
   clearCreatedItems(objm, createdItems);
 });

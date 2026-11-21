@@ -25,6 +25,14 @@
     <button :disabled="!measuring" @click="$emit('measure-clear')">清空</button>
 
     <span class="tool-sep"></span>
+    <label class="basemap" title="在线底图，独立于工程图层">
+      底图
+      <select :value="basemap" :disabled="basemapDisabled" @change="onBasemap">
+        <option v-for="b in BASEMAPS" :key="b.id" :value="b.id">{{ b.label }}</option>
+      </select>
+    </label>
+
+    <span class="tool-sep"></span>
     <button @click="$emit('toggle-tree')">图层树</button>
 
     <span class="spacer"></span>
@@ -34,13 +42,17 @@
 </template>
 
 <script setup lang="ts">
+import { BASEMAPS, type BasemapId } from '../core/basemaps';
+
 defineProps<{
   projectCount: number;
   measuring: boolean;
   measureSummary: string;
+  basemap: BasemapId;
+  basemapDisabled: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   open: [];
   'open-demo': [];
   'link-local': [];
@@ -49,11 +61,25 @@ defineEmits<{
   'toggle-measure': [];
   'measure-clear': [];
   'toggle-tree': [];
+  basemap: [id: string];
 }>();
+
+function onBasemap(e: Event): void {
+  emit('basemap', (e.target as HTMLSelectElement).value);
+}
 </script>
 
 <style scoped>
 button.active { background: #d9534f; border-color: #d9534f; color: #fff; }
 button:disabled { opacity: 0.45; cursor: default; }
 .drop-hint { font-size: 11px; }
+.basemap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #b8bcc2;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.basemap select:disabled { opacity: 0.45; cursor: default; }
 </style>
