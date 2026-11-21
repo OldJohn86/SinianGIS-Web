@@ -327,6 +327,31 @@ eq('clamp01: NaN', st.clamp01(NaN), 1);
 eq('fillAlpha: 35%', st.fillAlpha(1), 0.35);
 eq('默认样式', [st.DEFAULT_VECTOR_STYLE.strokeWidth, st.DEFAULT_VECTOR_STYLE.alpha], [2, 1]);
 
+const validStyle = { strokeHex: '#00FF00', fillHex: '#0000ff', strokeWidth: 6, alpha: 0.5 };
+eq('sanitizeStyle: 规范化', st.sanitizeStyle(validStyle),
+  { strokeHex: '#00ff00', fillHex: '#0000ff', strokeWidth: 6, alpha: 0.5 });
+eq('sanitizeStyle: 宽度/透明度钳制',
+  st.sanitizeStyle({ ...validStyle, strokeWidth: 100, alpha: 2 }),
+  { strokeHex: '#00ff00', fillHex: '#0000ff', strokeWidth: 20, alpha: 1 });
+eq('sanitizeStyle: 非法六位色值', st.sanitizeStyle({ ...validStyle, strokeHex: 'red' }), null);
+eq('sanitizeStyle: null', st.sanitizeStyle(null), null);
+
+const rawStyles = {
+  WebStyles: {
+    'C:/a.shp': validStyle,
+    'C:/bad.shp': { strokeHex: 'nope' },
+  },
+};
+const parsedStyles = st.parseProjectStyles(rawStyles);
+eq('parseProjectStyles: 只保留合法项', Object.keys(parsedStyles), ['C:/a.shp']);
+eq('parseProjectStyles: 无字段', st.parseProjectStyles({}), {});
+
+const rawOut = {};
+st.writeProjectStyles(rawOut, { 'C:/a.shp': st.sanitizeStyle(validStyle) });
+eq('writeProjectStyles: 往返', st.parseProjectStyles(rawOut)['C:/a.shp'].strokeHex, '#00ff00');
+st.writeProjectStyles(rawOut, {});
+eq('writeProjectStyles: 空时删除字段', 'WebStyles' in rawOut, false);
+
 // ---------- basemaps.ts ----------
 eq('basemap: 定义顺序', bm.BASEMAPS.map((b) => b.id), ['none', 'imagery', 'street']);
 eq('basemap: 影像 URL', bm.basemapById('imagery').url.includes('World_Imagery/MapServer'), true);

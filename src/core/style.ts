@@ -50,3 +50,57 @@ export function makeColor(hex: string, alpha: number): [number, number, number, 
 export function fillAlpha(alpha: number): number {
   return clamp01(alpha) * 0.35;
 }
+
+/** 图层路径 -> 样式 */
+export type ProjectStyles = Record<string, VectorStyle>;
+
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
+
+/** 校验并纠正一个样式；非法输入返回 null */
+export function sanitizeStyle(input: unknown): VectorStyle | null {
+  if (!input || typeof input !== 'object') return null;
+  const s = input as Partial<VectorStyle>;
+  const strokeHex = typeof s.strokeHex === 'string' && HEX_RE.test(s.strokeHex)
+    ? s.strokeHex.toLowerCase() : null;
+  const fillHex = typeof s.fillHex === 'string' && HEX_RE.test(s.fillHex)
+    ? s.fillHex.toLowerCase() : null;
+  if (!strokeHex || !fillHex || !isFiniteNumber(s.strokeWidth) || !isFiniteNumber(s.alpha)) {
+    return null;
+  }
+  return {
+    strokeHex,
+    fillHex,
+    strokeWidth: Math.min(20, Math.max(0.5, s.strokeWidth)),
+    alpha: clamp01(s.alpha),
+  };
+}
+
+/**
+ * 从 .sj 原始 JSON 读取样式。
+ *
+ * 这是 Web 端扩展字段 `WebStyles`（图层路径 -> 样式），
+ * 桌面版 SinianGIS 不读取它，导出后仍可正常打开。
+ */
+export function parseProjectStyles(raw: unknown): ProjectStyles {
+  const out: ProjectStyles = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const container = (raw as { WebStyles?: unknown }).WebStyles;
+  if (!container || typeof container !== 'object') return out;
+  for (const [path, value] of Object.entries(container as Record<string, unknown>)) {
+    const style = sanitizeStyle(value);
+    if (style) out[path] = style;
+  }
+  return out;
+}
+
+/** 把样式写回 .sj 原始 JSON；空样式时删除该字段 */
+export function writeProjectStyles(raw: unknown, styles: ProjectStyles): void {
+  if (!raw || typeof raw !== 'object') return;
+  const r = raw as Record<string, unknown>;
+  if (Object.keys(styles).length === 0) {
+    delete r.WebStyles;
+  } else {
+    r.WebStyles = styles;
+  }
+}

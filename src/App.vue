@@ -65,6 +65,7 @@ import {
   closeProject,
   activeProject,
   addProject,
+  persistProjects,
   serializeProject,
 } from './core/projectStore';
 import { createDemoProject } from './core/demoProject';
@@ -73,7 +74,10 @@ import {
   clamp01,
   fillAlpha,
   makeColor,
+  parseProjectStyles,
   rgbToHex,
+  writeProjectStyles,
+  type ProjectStyles,
   type VectorStyle,
 } from './core/style';
 import {
@@ -130,6 +134,8 @@ let basemapItem: unknown = null;
 /** 当前选中的图层及其矢量样式（图层树底部面板） */
 const selectedPath = ref<string | null>(null);
 const selectedStyle = ref<VectorStyle | null>(null);
+/** 当前工程的图层样式（对应 .sj 扩展字段 WebStyles） */
+const projectStyles: ProjectStyles = {};
 
 let createdItems: Parameters<typeof clearCreatedItems>[1] = [];
 
@@ -275,14 +281,13 @@ function selectLayer(path: string): void {
     selectedStyle.value = null;
     return;
   }
-  selectedStyle.value = styleFromObject(obj);
+  // 优先使用工程里保存的样式，避免面板显示的是图层默认色
+  selectedStyle.value = projectStyles[path] ?? styleFromObject(obj);
 }
 
-/** 把样式面板的修改应用到 ESGeoJson */
-function applyStyle(style: VectorStyle): void {
-  selectedStyle.value = style;
-  if (!selectedPath.value) return;
-  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(selectedPath.value)) as
+/** 把样式写入场景对象（不负责保存） */
+function applyStyleToPath(path: string, style: VectorStyle): void {
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
     | { strokeColor?: unknown; strokeWidth?: unknown; fillColor?: unknown }
     | undefined;
   if (!obj) return;
@@ -291,7 +296,22 @@ function applyStyle(style: VectorStyle): void {
     obj.strokeWidth = style.strokeWidth;
     obj.fillColor = makeColor(style.fillHex, fillAlpha(style.alpha));
   } catch (e) {
-    console.warn('[style] 应用样式失败', e);
+    console.warn('[style] 应用样式失败', path, e);
+  }
+}
+
+/** 把样式面板的修改应用到 ESGeoJson，并写回工程/本地存储 */
+function applyStyle(style: VectorStyle): void {
+  selectedStyle.value = style;
+  const path = selectedPath.value;
+  if (!path) return;
+  projectStyles[path] = style;
+  applyStyleToPath(path, style);
+
+  const project = current.value;
+  if (project) {
+    writeProjectStyles(project.raw, projectStyles);
+    persistProjects();
   }
 }
 
@@ -412,6 +432,7 @@ function applyProject(project: NormalizedProject | null) {
   loadedPaths.value = [];
   selectedPath.value = null;
   selectedStyle.value = null;
+  for (const key of Object.keys(projectStyles)) delete projectStyles[key];
   measure.clear();
   measureSummary.value = '';
   current.value = project;
@@ -422,10 +443,16 @@ function applyProject(project: NormalizedProject | null) {
   const pose = initialPoseOf(project) ?? DEFAULT_POSE;
   afterNextFrame(() => applyPose(pose));
 
+  Object.assign(projectStyles, parseProjectStyles(project.raw));
   const result = loadProjectIntoScene(objm, project, localData);
   unreachable.value = result.unreachable;
   loadedPaths.value = result.created;
   createdItems = result.items;
+  // 恢复 .sj 里保存的矢量样式
+  for (const path of result.created) {
+    const stored = projectStyles[path];
+    if (stored) applyStyleToPath(path, stored);
+  }
   console.info(
     `[SinianGIS-Web] 工程「${project.title}」: 已加载 ${result.created.length} 个图层, ` +
       `${result.unreachable.length} 个不可用（本地路径或浏览器不支持的类型）`,

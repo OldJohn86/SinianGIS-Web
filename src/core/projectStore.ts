@@ -45,6 +45,11 @@ function persist(): void {
   savePersistedProjects(projectState.projects, projectState.activeKey, storage);
 }
 
+/** 外部修改了工程内容（如矢量样式）后主动写回 localStorage */
+export function persistProjects(): void {
+  persist();
+}
+
 /** 从 .sj 文本导入一个工程；key 用文件名 + 序号，避免同名冲突 */
 export function importProjectFromText(text: string, fileName: string): NormalizedProject {
   let raw: unknown;
