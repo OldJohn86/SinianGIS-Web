@@ -60,6 +60,15 @@
     </div>
 
     <StatusBar :cursor="cursorInfo" :project-count="projectState.projects.length" />
+
+    <ConfirmDialog
+      :open="closeDialogKey !== null"
+      title="关闭工程"
+      :message="closeDialogMessage"
+      show-suppress
+      @confirm="confirmClose"
+      @cancel="cancelClose"
+    />
   </div>
 </template>
 
@@ -73,6 +82,7 @@ import LayerTree from './components/LayerTree.vue';
 import StatusBar from './components/StatusBar.vue';
 import StylePanel from './components/StylePanel.vue';
 import ImageryStylePanel from './components/ImageryStylePanel.vue';
+import ConfirmDialog from './components/ConfirmDialog.vue';
 import {
   projectState,
   importProjectFromText,
@@ -97,6 +107,7 @@ import {
   saveRecent,
   type RecentEntry,
 } from './core/recent';
+import { setConfirmClose, shouldConfirmClose } from './core/preferences';
 import {
   clamp01,
   fillAlpha,
@@ -170,6 +181,15 @@ const viewerReady = ref(false);
 const recentStorage = browserStorage();
 const recentProjects = ref<RecentEntry[]>(loadRecent(recentStorage));
 const recentTitles = computed(() => recentProjects.value.map((e) => e.title));
+/** 关闭确认对话框：非 null 表示正在确认该工程 */
+const prefStorage = browserStorage();
+const closeDialogKey = ref<string | null>(null);
+const closeDialogMessage = computed(() => {
+  const project = projectState.projects.find((p) => p.key === closeDialogKey.value);
+  return project
+    ? `确定关闭「${project.title}」吗？工程会保留在「最近工程」中，可重新打开；本地文件需重新关联。`
+    : '';
+});
 let basemapItem: unknown = null;
 /** 分享链接 `?sj=<url>`（非法/无则为 null） */
 const sharedUrl = parseShareParams(window.location.search, window.location.href).sjUrl;
@@ -717,12 +737,33 @@ function selectProject(key: string) {
 }
 
 function close(key: string) {
+  if (!projectState.projects.some((p) => p.key === key)) return;
+  if (shouldConfirmClose(prefStorage)) {
+    closeDialogKey.value = key;
+    return;
+  }
+  doClose(key);
+}
+
+/** 真正关闭：先记入最近工程，再移除标签页 */
+function doClose(key: string): void {
   const project = projectState.projects.find((p) => p.key === key);
   if (project) {
     recentProjects.value = addRecent(recentProjects.value, project.title, project.raw);
     saveRecent(recentProjects.value, recentStorage);
   }
   closeProject(key);
+}
+
+function confirmClose(suppress: boolean): void {
+  if (suppress) setConfirmClose(prefStorage, false);
+  const key = closeDialogKey.value;
+  closeDialogKey.value = null;
+  if (key) doClose(key);
+}
+
+function cancelClose(): void {
+  closeDialogKey.value = null;
 }
 
 /** 从「最近工程」下拉重新打开 */

@@ -37,6 +37,7 @@ await build({
     join(ROOT, 'src/core/dxf.ts'),
     join(ROOT, 'src/core/recent.ts'),
     join(ROOT, 'src/core/kmz.ts'),
+    join(ROOT, 'src/core/preferences.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -62,6 +63,7 @@ const kmlmod = await import(pathToFileURL(join(OUT, 'core/kml.js')).href);
 const dxfmod = await import(pathToFileURL(join(OUT, 'core/dxf.js')).href);
 const rc = await import(pathToFileURL(join(OUT, 'core/recent.js')).href);
 const kmzmod = await import(pathToFileURL(join(OUT, 'core/kmz.js')).href);
+const prefs = await import(pathToFileURL(join(OUT, 'core/preferences.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -265,6 +267,16 @@ eq('persist: 淘汰最旧的', manyOut.projects[0].title, 'p5');
 
 ps.clearPersistedProjects(manyStore);
 eq('persist: 清空', ps.loadPersistedProjects(manyStore).projects.length, 0);
+
+// ---------- preferences.ts ----------
+eq('confirmClose: 默认开启', prefs.shouldConfirmClose(new MemoryStorage()), true);
+eq('confirmClose: 无存储时开启', prefs.shouldConfirmClose(null), true);
+const prefStore = new MemoryStorage();
+prefs.setConfirmClose(prefStore, false);
+eq('confirmClose: 关闭后不再提示', prefs.shouldConfirmClose(prefStore), false);
+prefs.setConfirmClose(prefStore, true);
+eq('confirmClose: 可重新开启', prefs.shouldConfirmClose(prefStore), true);
+eq('confirmClose: 存储键', prefs.CONFIRM_CLOSE_KEY, 'sinian-gis-web.confirmClose.v1');
 
 // ---------- recent.ts ----------
 eq('recent: 空存储', rc.loadRecent(new MemoryStorage()), []);
