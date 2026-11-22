@@ -37,6 +37,7 @@ export default defineConfig(({ mode }) => {
         'nosleep.js',
         'shpjs',
         '@tmcw/togeojson',
+        'dxf-parser',
       ],
     },
   };

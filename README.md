@@ -75,9 +75,9 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **视点恢复** | ✅ | 打开工程自动飞到 `.sj` 里保存的视点；图层树中点击视点可跳转 |
 | **保存视点** | ✅ | 把当前视角存为工程视点；应用视点后为静态视角，不会自动环绕 |
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
-| 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML 与 GeoTIFF（见下方能力边界） |
+| 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML、DXF 与 GeoTIFF（见下方能力边界） |
 | 距离测量 | ✅ | 左键布点、右键清空；工具栏与球面标签同步显示累计距离；加载地形后可勾选「贴地」 |
-| 单元测试 | ✅ | `npm test`（157 项，覆盖 .sj 解析、本地匹配、Shapefile/KML 解析、视点换算、持久化、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离计算、标题校验、图层 id） |
+| 单元测试 | ✅ | `npm test`（164 项，覆盖 .sj 解析、本地匹配、Shapefile/KML/DXF 解析、视点换算、持久化、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离计算、标题校验、图层 id） |
 
 ### 本地数据能力边界
 
@@ -91,7 +91,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | KMZ (`.kmz`) | ❌ | 压缩包，请先解压为 `.kml` |
 | **GeoTIFF (`.tif`/`.tiff`)** | ✅ | geotiff.js 解析 → 转 PNG → 单张影像显示 |
 | ERDAS IMG (`.img`) | ❌ | 请转 GeoTIFF |
-| DXF | ❌ | 需先转 GeoJSON 或 Shapefile |
+| **DXF (`.dxf`)** | ✅ | dxf-parser 解析点/线/圆/多段线等；CAD 坐标直接按经纬度使用，超出 ±180/±90 会报错 |
 | 单张图片 (`.png`/`.jpg`) | ❌ | 运行期无地理参考（GeoTIFF 自带参考，所以可用） |
 | 倾斜摄影目录 | ❌ | 需先转 3D Tiles |
 

@@ -10,9 +10,9 @@
  *   - ✅ 矢量：.geojson / .json —— 直接读文本并解析为对象
  *   - ✅ 矢量：.shp —— 用 shpjs 解析，自动匹配同目录的 .dbf/.prj/.cpg
  *   - ✅ 矢量：.kml —— 用 @tmcw/togeojson 解析（.kmz 需先解压）
+ *   - ✅ 矢量：.dxf —— 用 dxf-parser 解析，CAD 坐标直接当作经纬度
  *   - ✅ 影像/地形：.tif/.tiff —— 用 geotiff.js 解析后作为单张影像
  *   - ❌ ERDAS IMG（.img）—— 浏览器端没有 GDAL，需要转换
- *   - ❌ DXF —— 需要转换
  *   - ❌ 倾斜摄影目录（.osgb 集合）—— 需要先转 3D Tiles
  */
 
@@ -60,9 +60,7 @@ export function classify(path: string): { ok: boolean; reason?: string } {
     return { ok: false, reason: 'ERDAS IMG 暂不支持，请转成 GeoTIFF' };
   }
   if (ext === '.shp') return { ok: true };
-  if (ext === '.dxf') {
-    return { ok: false, reason: 'DXF 暂不支持，请转为 GeoJSON 或 Shapefile' };
-  }
+  if (ext === '.dxf') return { ok: true };
   if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
     return { ok: false, reason: '单张图片没有地理参考，无法定位到地球' };
   }

@@ -110,6 +110,7 @@ import { matchAssets, readJson } from './core/localData';
 import { loadGeoTiff } from './core/geotiff';
 import { loadShapefile } from './core/shapefile';
 import { loadKml } from './core/kml';
+import { loadDxf } from './core/dxf';
 import {
   bboxOfGeoJson,
   expandBBox,
@@ -668,6 +669,10 @@ async function linkLocalData() {
             const geojson = await loadKml(a.file);
             localData.set(a.originalPath, geojson);
             console.info(`[KML] ${a.file.name}: ${geojson.features.length} 个要素`);
+          } else if (ext === '.dxf') {
+            const geojson = await loadDxf(a.file);
+            localData.set(a.originalPath, geojson);
+            console.info(`[DXF] ${a.file.name}: ${geojson.features.length} 个要素`);
           } else {
             localData.set(a.originalPath, await readJson(a.file));
           }

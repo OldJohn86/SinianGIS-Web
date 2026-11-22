@@ -33,6 +33,7 @@ await build({
     join(ROOT, 'src/core/measure.ts'),
     join(ROOT, 'src/core/filter.ts'),
     join(ROOT, 'src/core/kml.ts'),
+    join(ROOT, 'src/core/dxf.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -55,6 +56,7 @@ const share = await import(pathToFileURL(join(OUT, 'core/share.js')).href);
 const ms = await import(pathToFileURL(join(OUT, 'core/measure.js')).href);
 const flt = await import(pathToFileURL(join(OUT, 'core/filter.js')).href);
 const kmlmod = await import(pathToFileURL(join(OUT, 'core/kml.js')).href);
+const dxfmod = await import(pathToFileURL(join(OUT, 'core/dxf.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -112,7 +114,7 @@ eq('classify: img 不支持', ld.classify('a.img').ok, false);
 eq('classify: shp 支持（shpjs 解析）', ld.classify('a.shp').ok, true);
 eq('classify: kml 支持（togeojson 解析）', ld.classify('a.kml').ok, true);
 eq('classify: kmz 不支持（需解压）', ld.classify('a.kmz').ok, false);
-eq('classify: dxf 不支持', ld.classify('a.dxf').ok, false);
+eq('classify: dxf 支持（dxf-parser 解析）', ld.classify('a.dxf').ok, true);
 eq('classify: png 无地理参考', ld.classify('a.png').ok, false);
 eq('fileNameOf', ld.fileNameOf('C:/x/y/z.geojson'), 'z.geojson');
 
@@ -464,6 +466,48 @@ try {
   emptyKmlThrew = true;
 }
 eq('kml: 空文件报错', emptyKmlThrew, true);
+
+// ---------- dxf.ts ----------
+const DXF_TEXT = [
+  '0', 'SECTION', '2', 'ENTITIES',
+  '0', 'LINE', '8', '0', '10', '120', '20', '30', '11', '121', '21', '31',
+  '0', 'POINT', '8', '0', '10', '122', '20', '30.5',
+  '0', 'LWPOLYLINE', '8', '0', '90', '3', '70', '1',
+  '10', '120', '20', '30', '10', '121', '20', '30', '10', '121', '20', '31',
+  '0', 'CIRCLE', '8', '0', '10', '120.5', '20', '30.5', '40', '0.1',
+  '0', 'ENDSEC', '0', 'EOF',
+].join('\n');
+const dxfFc = await dxfmod.loadDxf(new File([DXF_TEXT], 'plan.dxf'));
+eq('dxf: 要素数', dxfFc.features.length, 4);
+eq('dxf: 几何类型',
+  dxfFc.features.map((f) => f.geometry.type), ['LineString', 'Point', 'Polygon', 'LineString']);
+eq('dxf: 线坐标', dxfFc.features[0].geometry.coordinates, [[120, 30], [121, 31]]);
+eq('dxf: 闭合多段线闭合环', dxfFc.features[2].geometry.coordinates[0].length, 4);
+eq('dxf: 圆近似为闭合线',
+  dxfFc.features[3].geometry.coordinates.length > 8, true);
+
+let projectedDxfThrew = false;
+try {
+  await dxfmod.loadDxf(new File([[
+    '0', 'SECTION', '2', 'ENTITIES',
+    '0', 'LINE', '8', '0', '10', '500000', '20', '4000000',
+    '11', '500001', '21', '4000001',
+    '0', 'ENDSEC', '0', 'EOF',
+  ].join('\n')], 'utm.dxf'));
+} catch {
+  projectedDxfThrew = true;
+}
+eq('dxf: 非经纬度坐标报错', projectedDxfThrew, true);
+
+let emptyDxfThrew = false;
+try {
+  await dxfmod.loadDxf(new File([[
+    '0', 'SECTION', '2', 'ENTITIES', '0', 'ENDSEC', '0', 'EOF',
+  ].join('\n')], 'empty.dxf'));
+} catch {
+  emptyDxfThrew = true;
+}
+eq('dxf: 空文件报错', emptyDxfThrew, true);
 
 // ---------- share.ts ----------
 eq('sanitizeShareUrl: https', share.sanitizeShareUrl('https://e.com/a.sj'),
