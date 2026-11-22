@@ -25,6 +25,7 @@
       :active-key="projectState.activeKey"
       @select="selectProject"
       @close="close"
+      @rename="renameProjectTab"
     />
 
     <div class="body">
@@ -76,6 +77,7 @@ import {
   closeProject,
   activeProject,
   addProject,
+  renameProject,
   persistProjects,
   serializeProject,
 } from './core/projectStore';
@@ -688,6 +690,13 @@ function selectProject(key: string) {
 
 function close(key: string) {
   closeProject(key);
+}
+
+/** 标签页重命名（双击标题） */
+function renameProjectTab(key: string, title: string): void {
+  if (renameProject(key, title) && current.value?.key === key) {
+    triggerRef(current);
+  }
 }
 
 function openSj() {

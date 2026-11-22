@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import { normalizeProject, type NormalizedProject } from '../types/sj';
+import { normalizeProject, sanitizeTitle, type NormalizedProject } from '../types/sj';
 import {
   browserStorage,
   loadPersistedProjects,
@@ -78,6 +78,18 @@ export function addProject(project: NormalizedProject): void {
   projectState.projects.push(project);
   projectState.activeKey = project.key;
   persist();
+}
+
+/** 重命名工程（只改显示标题，key 不变）；成功返回 true */
+export function renameProject(key: string, title: string): boolean {
+  const clean = sanitizeTitle(title);
+  if (!clean) return false;
+  const project = projectState.projects.find((p) => p.key === key);
+  if (!project) return false;
+  if (project.title === clean) return true;
+  project.title = clean;
+  persist();
+  return true;
 }
 
 export function closeProject(key: string): void {

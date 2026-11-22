@@ -67,6 +67,14 @@ export function baseName(path: string): string {
   return dot > 0 ? last.substring(0, dot) : last;
 }
 
+/** 校验并规范化工程标题（标签页重命名用）；空/非法返回 null */
+export function sanitizeTitle(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const title = input.trim().replace(/\s+/g, ' ');
+  if (!title) return null;
+  return title.slice(0, 60);
+}
+
 /** 按扩展名推断图层种类（用于防御性校验） */
 export function inferKind(path: string): LayerKind | null {
   const ext = path.substring(path.lastIndexOf('.')).toLowerCase();

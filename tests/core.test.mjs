@@ -72,6 +72,11 @@ eq('baseName: Windows 路径', sj.baseName('C:/data/sub/a.tif'), 'a');
 eq('baseName: 无扩展名', sj.baseName('C:/data/dir'), 'dir');
 eq('baseName: 反斜杠', sj.baseName('C:\\data\\b.shp'), 'b');
 
+eq('sanitizeTitle: 去首尾空白', sj.sanitizeTitle('  hello  '), 'hello');
+eq('sanitizeTitle: 合并内部空白', sj.sanitizeTitle('a   b'), 'a b');
+eq('sanitizeTitle: 空/非字符串', [sj.sanitizeTitle(''), sj.sanitizeTitle(null)], [null, null]);
+eq('sanitizeTitle: 截断 60 字符', sj.sanitizeTitle('x'.repeat(100)).length, 60);
+
 const proj = sj.normalizeProject(
   {
     LocalImage: ['C:/d/a.tif'],
