@@ -34,6 +34,7 @@ await build({
     join(ROOT, 'src/core/filter.ts'),
     join(ROOT, 'src/core/kml.ts'),
     join(ROOT, 'src/core/dxf.ts'),
+    join(ROOT, 'src/core/recent.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -57,6 +58,7 @@ const ms = await import(pathToFileURL(join(OUT, 'core/measure.js')).href);
 const flt = await import(pathToFileURL(join(OUT, 'core/filter.js')).href);
 const kmlmod = await import(pathToFileURL(join(OUT, 'core/kml.js')).href);
 const dxfmod = await import(pathToFileURL(join(OUT, 'core/dxf.js')).href);
+const rc = await import(pathToFileURL(join(OUT, 'core/recent.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -260,6 +262,43 @@ eq('persist: 淘汰最旧的', manyOut.projects[0].title, 'p5');
 
 ps.clearPersistedProjects(manyStore);
 eq('persist: 清空', ps.loadPersistedProjects(manyStore).projects.length, 0);
+
+// ---------- recent.ts ----------
+eq('recent: 空存储', rc.loadRecent(new MemoryStorage()), []);
+
+let recentList = [];
+recentList = rc.addRecent(recentList, 'p1', { LocalImage: ['C:/a.tif'] });
+recentList = rc.addRecent(recentList, 'p2', { LocalVector: ['C:/b.shp'] });
+eq('recent: 新项在前', recentList.map((e) => e.title), ['p2', 'p1']);
+recentList = rc.addRecent(recentList, 'p1-renamed', { LocalImage: ['C:/a.tif'] });
+eq('recent: 同工程去重并更新标题',
+  recentList.map((e) => e.title), ['p1-renamed', 'p2']);
+
+for (let i = 0; i < 12; i++) {
+  recentList = rc.addRecent(recentList, `n${i}`, { LocalImage: [`C:/n${i}.tif`] });
+}
+eq('recent: 最多 10 条', recentList.length, 10);
+eq('recent: 保留最新', recentList[0].title, 'n11');
+
+const recentStore = new MemoryStorage();
+rc.saveRecent(recentList, recentStore);
+eq('recent: 存取往返',
+  rc.loadRecent(recentStore).map((e) => e.title), recentList.map((e) => e.title));
+eq('recent: 坏 JSON',
+  rc.loadRecent(new MemoryStorage({ [rc.RECENT_STORAGE_KEY]: '{bad' })), []);
+eq('recent: 版本不符', rc.loadRecent(new MemoryStorage({
+  [rc.RECENT_STORAGE_KEY]: JSON.stringify({ version: 2, entries: [] }),
+})), []);
+eq('recent: 跳过损坏记录', rc.loadRecent(new MemoryStorage({
+  [rc.RECENT_STORAGE_KEY]: JSON.stringify({
+    version: 1,
+    entries: [
+      { title: 'ok', raw: { LocalImage: ['C:/a.tif'] } },
+      { title: 'bad', raw: [] },
+      { title: 1, raw: {} },
+    ],
+  }),
+})).map((e) => e.title), ['ok']);
 
 // ---------- format.ts ----------
 eq('formatLonLat: 6 位小数', fmt.formatLonLat(112.6371134, 26.9393244), '112.637113, 26.939324');

@@ -35,6 +35,16 @@
       贴地
     </label>
 
+    <select
+      class="recent"
+      :disabled="recentTitles.length === 0"
+      :title="recentTitles.length ? '最近关闭的工程' : '暂无最近工程'"
+      @change="onRecent"
+    >
+      <option value="">最近工程</option>
+      <option v-for="(title, i) in recentTitles" :key="i" :value="i">{{ title }}</option>
+    </select>
+
     <span class="tool-sep"></span>
     <label class="basemap" title="在线底图，独立于工程图层">
       底图
@@ -63,6 +73,8 @@ defineProps<{
   measureGroundDisabled: boolean;
   basemap: BasemapId;
   basemapDisabled: boolean;
+  /** 最近关闭的工程标题，供下拉菜单显示 */
+  recentTitles: string[];
 }>();
 
 const emit = defineEmits<{
@@ -76,6 +88,7 @@ const emit = defineEmits<{
   'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];
+  'open-recent': [index: number];
 }>();
 
 function onBasemap(e: Event): void {
@@ -84,6 +97,14 @@ function onBasemap(e: Event): void {
 
 function onMeasureGround(e: Event): void {
   emit('measure-ground', (e.target as HTMLInputElement).checked);
+}
+
+function onRecent(e: Event): void {
+  const el = e.target as HTMLSelectElement;
+  const value = el.value;
+  // 重置为占位项，允许连续选择同一项
+  el.value = '';
+  if (value !== '') emit('open-recent', Number(value));
 }
 </script>
 
@@ -111,4 +132,13 @@ button:disabled { opacity: 0.45; cursor: default; }
   white-space: nowrap;
 }
 .basemap select:disabled { opacity: 0.45; cursor: default; }
+.recent {
+  height: 22px;
+  background: #2a2b2f;
+  color: #d0d3d8;
+  border: 1px solid #4a4d54;
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+.recent:disabled { opacity: 0.45; cursor: default; }
 </style>

@@ -17,7 +17,9 @@
       @measure-ground="toggleMeasureGround"
       :basemap="basemapId"
       :basemap-disabled="!viewerReady"
+      :recent-titles="recentTitles"
       @basemap="applyBasemap"
+      @open-recent="openRecent"
     />
 
     <TabBar
@@ -62,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, triggerRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, triggerRef, watch } from 'vue';
 import { ESObjectsManager } from 'earthsdk3';
 import { ESCesiumViewer } from 'earthsdk3-cesium';
 import Toolbar from './components/Toolbar.vue';
@@ -88,6 +90,13 @@ import {
   findSharedProject,
   parseShareParams,
 } from './core/share';
+import { browserStorage } from './core/persist';
+import {
+  addRecent,
+  loadRecent,
+  saveRecent,
+  type RecentEntry,
+} from './core/recent';
 import {
   clamp01,
   fillAlpha,
@@ -156,6 +165,10 @@ const cursorInfo = ref<CursorInfo | null>(null);
 /** 在线底图（独立于工程图层） */
 const basemapId = ref<BasemapId>('none');
 const viewerReady = ref(false);
+/** 最近关闭的工程（独立于打开中的标签页） */
+const recentStorage = browserStorage();
+const recentProjects = ref<RecentEntry[]>(loadRecent(recentStorage));
+const recentTitles = computed(() => recentProjects.value.map((e) => e.title));
 let basemapItem: unknown = null;
 /** 分享链接 `?sj=<url>`（非法/无则为 null） */
 const sharedUrl = parseShareParams(window.location.search, window.location.href).sjUrl;
@@ -699,7 +712,32 @@ function selectProject(key: string) {
 }
 
 function close(key: string) {
+  const project = projectState.projects.find((p) => p.key === key);
+  if (project) {
+    recentProjects.value = addRecent(recentProjects.value, project.title, project.raw);
+    saveRecent(recentProjects.value, recentStorage);
+  }
   closeProject(key);
+}
+
+/** 从「最近工程」下拉重新打开 */
+function openRecent(index: number): void {
+  const entry = recentProjects.value[index];
+  if (!entry) return;
+  // 已打开同样的工程时直接切换过去
+  const same = projectState.projects.find(
+    (p) => p.title === entry.title && JSON.stringify(p.raw) === JSON.stringify(entry.raw),
+  );
+  if (same) {
+    projectState.activeKey = same.key;
+    return;
+  }
+  try {
+    const project = importProjectFromText(JSON.stringify(entry.raw), `${entry.title}.sj`);
+    renameProject(project.key, entry.title);
+  } catch (e) {
+    alert(`打开最近工程失败：${(e as Error).message}`);
+  }
 }
 
 /** 标签页重命名（双击标题） */
