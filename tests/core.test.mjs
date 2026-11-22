@@ -27,6 +27,7 @@ await build({
     join(ROOT, 'src/core/style.ts'),
     join(ROOT, 'src/core/share.ts'),
     join(ROOT, 'src/core/measure.ts'),
+    join(ROOT, 'src/core/filter.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -47,6 +48,7 @@ const bm = await import(pathToFileURL(join(OUT, 'core/basemaps.js')).href);
 const st = await import(pathToFileURL(join(OUT, 'core/style.js')).href);
 const share = await import(pathToFileURL(join(OUT, 'core/share.js')).href);
 const ms = await import(pathToFileURL(join(OUT, 'core/measure.js')).href);
+const flt = await import(pathToFileURL(join(OUT, 'core/filter.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -413,6 +415,26 @@ eq('measureDistance: 折线累加',
   +(ms.measureDistance([[0, 0, 0], [1, 0, 0], [2, 0, 0]]) / 1000).toFixed(2),
   +((ms.measureDistance([[0, 0, 0], [1, 0, 0]])
     + ms.measureDistance([[1, 0, 0], [2, 0, 0]])) / 1000).toFixed(2));
+
+// ---------- filter.ts ----------
+eq('matchesQuery: 空查询', flt.matchesQuery('任意', ''), true);
+eq('matchesQuery: 大小写不敏感', flt.matchesQuery('Forest', 'for'), true);
+eq('matchesQuery: 首尾空白', flt.matchesQuery('Forest', '  rest '), true);
+eq('matchesQuery: 不匹配', flt.matchesQuery('Forest', 'river'), false);
+
+const layerSamples = [
+  { name: 'rivers', path: 'C:/data/rivers.tif' },
+  { name: 'forest', path: 'C:/data/forest.tif' },
+  { name: 'roads', path: 'C:/data/transport/roads.geojson' },
+];
+eq('filterLayers: 空查询返回全部', flt.filterLayers(layerSamples, '').length, 3);
+eq('filterLayers: 按名称', flt.filterLayers(layerSamples, 'FOR').map((l) => l.name), ['forest']);
+eq('filterLayers: 按路径', flt.filterLayers(layerSamples, 'transport').map((l) => l.name), ['roads']);
+eq('filterLayers: 无匹配', flt.filterLayers(layerSamples, 'zzz'), []);
+
+const vpSamples = [{ name: '主城区' }, { name: '工业园' }];
+eq('filterViewPoints: 中文', flt.filterViewPoints(vpSamples, '城区').map((v) => v.name), ['主城区']);
+eq('filterViewPoints: 空查询', flt.filterViewPoints(vpSamples, ' ').length, 2);
 
 // ---------- share.ts ----------
 eq('sanitizeShareUrl: https', share.sanitizeShareUrl('https://e.com/a.sj'),

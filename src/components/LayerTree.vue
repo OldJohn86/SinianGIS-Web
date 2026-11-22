@@ -4,11 +4,17 @@
       图层
       <span class="muted" v-if="project">· {{ project.title }}</span>
     </div>
+    <input v-model="query" class="search" placeholder="搜索图层 / 视点" />
 
     <div v-if="!project" class="empty">打开一个 .sj 工程后在这里显示图层</div>
 
     <template v-else>
-      <div v-for="group in groups" :key="group.kind" class="group">
+      <div
+        v-for="group in groups"
+        v-show="!query.trim() || group.layers.length > 0"
+        :key="group.kind"
+        class="group"
+      >
         <div class="group-head" @click="toggleCollapse(group.kind)">
           <span class="caret">{{ group.collapsed ? '▸' : '▾' }}</span>
           <span>{{ group.label }}</span>
@@ -50,13 +56,13 @@
         本地文件不会随工程保存，请点工具栏「关联本地数据」重新选择目录。
       </div>
 
-      <div v-if="project.viewPoints.length" class="group">
+      <div v-if="filteredViewPoints.length" class="group">
         <div class="group-head"><span class="caret">▾</span><span>视点</span>
-          <span class="count">{{ project.viewPoints.length }}</span>
+          <span class="count">{{ filteredViewPoints.length }}</span>
         </div>
         <ul>
           <li
-            v-for="vp in project.viewPoints"
+            v-for="vp in filteredViewPoints"
             :key="vp.name"
             :title="`点击跳转到该视点\n${JSON.stringify(vp.vp)}`"
             class="clickable"
@@ -67,6 +73,8 @@
           </li>
         </ul>
       </div>
+
+      <div v-if="query.trim() && !hasMatches" class="empty">没有匹配的图层或视点</div>
     </template>
 
     <!-- 样式面板等附加内容由父组件传入 -->
@@ -75,8 +83,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import type { NormalizedProject, ProjectLayer } from '../types/sj';
+import { filterLayers, filterViewPoints } from '../core/filter';
 
 const props = defineProps<{
   project: NormalizedProject | null;
@@ -96,6 +105,8 @@ const emit = defineEmits<{
 
 const collapsed = reactive<Record<string, boolean>>({});
 const hidden = reactive(new Set<string>());
+/** 图层/视点搜索关键词 */
+const query = ref('');
 
 // 切换工程/重新加载后，所有图层都是 show:true，同步重置本地显隐状态
 watch(
@@ -114,9 +125,20 @@ const groups = computed(() =>
   (['image', 'terrain', 'vector', 'oblique'] as const).map((kind) => ({
     kind,
     label: labels[kind],
-    layers: props.project?.layers.filter((l) => l.kind === kind) ?? [],
+    layers: filterLayers(
+      props.project?.layers.filter((l) => l.kind === kind) ?? [],
+      query.value,
+    ),
     collapsed: collapsed[kind] ?? false,
   })),
+);
+
+const filteredViewPoints = computed(() =>
+  filterViewPoints(props.project?.viewPoints ?? [], query.value),
+);
+
+const hasMatches = computed(() =>
+  groups.value.some((g) => g.layers.length > 0) || filteredViewPoints.value.length > 0,
 );
 
 function isUnreachable(path: string): boolean {
@@ -193,6 +215,19 @@ function toggleGroup(group: { layers: ProjectLayer[] }): void {
 }
 
 .empty { padding: 14px 10px; color: #8a9099; line-height: 1.6; }
+.search {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 8px 10px;
+  padding: 4px 7px;
+  background: #1e1f22;
+  color: #d0d3d8;
+  border: 1px solid #4a4d54;
+  border-radius: 3px;
+  font-size: 12px;
+  outline: none;
+}
+.search:focus { border-color: #4a90d9; }
 .group { border-bottom: 1px solid #2f3136; }
 .group-head {
   display: flex;
