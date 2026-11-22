@@ -16,6 +16,7 @@ type LonLatAlt = [number, number, number];
 interface MeasureObject {
   points?: LonLatAlt[];
   distance?: number;
+  strokeStyle?: Record<string, unknown>;
   destroy?: () => void;
 }
 
@@ -52,6 +53,8 @@ export class MeasureController {
   private points: LonLatAlt[] = [];
   private handler: ((e: MouseEvent) => void) | null = null;
   private container: HTMLElement | null = null;
+  /** 测量线是否贴地 */
+  private ground = false;
 
   /** 距离变化时回调，用于更新工具栏文字 */
   onChange: ((summary: string) => void) | null = null;
@@ -64,6 +67,28 @@ export class MeasureController {
     this.enabled = on;
     if (!on) {
       this.clear();
+    }
+  }
+
+  /** 测量线是否贴地 */
+  get groundEnabled(): boolean {
+    return this.ground;
+  }
+
+  /** 调试/测试用：当前测量对象 */
+  get currentObject(): MeasureObject | null {
+    return this.current;
+  }
+
+  /** 切换贴地；已有测量线立即生效，之后新建的也用该设置 */
+  setGround(on: boolean): void {
+    this.ground = on;
+    const obj = this.current;
+    if (!obj) return;
+    try {
+      obj.strokeStyle = { ...(obj.strokeStyle ?? {}), ground: on };
+    } catch (e) {
+      console.warn('[measure] 切换贴地失败', e);
     }
   }
 
@@ -187,7 +212,7 @@ export class MeasureController {
           width: 2,
           widthType: 'screen',
           color: [1, 0, 0, 1], // 红色，对齐 SinianGIS
-          ground: false,
+          ground: this.ground,
         },
       });
       const obj = (item as unknown as { sceneObject?: MeasureObject })?.sceneObject;

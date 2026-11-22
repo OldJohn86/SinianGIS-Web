@@ -23,6 +23,17 @@
       @click="$emit('toggle-measure')"
     >{{ measuring ? '测量中' : '测量' }}</button>
     <button :disabled="!measuring" @click="$emit('measure-clear')">清空</button>
+    <label
+      class="ground-toggle"
+      :class="{ disabled: measureGroundDisabled }"
+      :title="measureGroundDisabled ? '需要先开启测量并加载地形图层' : '测量线贴地'"
+    >
+      <input
+        type="checkbox" :checked="measureGround" :disabled="measureGroundDisabled"
+        @change="onMeasureGround"
+      />
+      贴地
+    </label>
 
     <span class="tool-sep"></span>
     <label class="basemap" title="在线底图，独立于工程图层">
@@ -48,6 +59,8 @@ defineProps<{
   projectCount: number;
   measuring: boolean;
   measureSummary: string;
+  measureGround: boolean;
+  measureGroundDisabled: boolean;
   basemap: BasemapId;
   basemapDisabled: boolean;
 }>();
@@ -60,6 +73,7 @@ const emit = defineEmits<{
   'save-viewpoint': [];
   'toggle-measure': [];
   'measure-clear': [];
+  'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];
 }>();
@@ -67,12 +81,27 @@ const emit = defineEmits<{
 function onBasemap(e: Event): void {
   emit('basemap', (e.target as HTMLSelectElement).value);
 }
+
+function onMeasureGround(e: Event): void {
+  emit('measure-ground', (e.target as HTMLInputElement).checked);
+}
 </script>
 
 <style scoped>
 button.active { background: #d9534f; border-color: #d9534f; color: #fff; }
 button:disabled { opacity: 0.45; cursor: default; }
 .drop-hint { font-size: 11px; }
+.ground-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #b8bcc2;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.ground-toggle.disabled { opacity: 0.45; cursor: default; }
+.ground-toggle input { margin: 0; }
 .basemap {
   display: inline-flex;
   align-items: center;

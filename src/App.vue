@@ -12,6 +12,9 @@
       @toggle-tree="showTree = !showTree"
       :measuring="measuring"
       :measure-summary="measureSummary"
+      :measure-ground="measureGround"
+      :measure-ground-disabled="!measuring || !terrainAvailable"
+      @measure-ground="toggleMeasureGround"
       :basemap="basemapId"
       :basemap-disabled="!viewerReady"
       @basemap="applyBasemap"
@@ -132,6 +135,10 @@ const objm = new ESObjectsManager(ESCesiumViewer);
 const measure = new MeasureController(objm);
 const measuring = ref(false);
 const measureSummary = ref('');
+/** 测量线是否贴地 */
+const measureGround = ref(false);
+/** 是否存在非椭球地形（没有地形时贴地测量会触发 Cesium DeveloperError） */
+const terrainAvailable = ref(false);
 /** 光标下的经纬度/高程（状态栏显示） */
 const cursorInfo = ref<CursorInfo | null>(null);
 /** 在线底图（独立于工程图层） */
@@ -217,9 +224,34 @@ function waitViewerReady(attempt = 0): void {
     .activeViewer;
   if (av?.viewer?.scene) {
     viewerReady.value = true;
+    refreshTerrainAvailability();
     return;
   }
   if (attempt < 50) setTimeout(() => waitViewerReady(attempt + 1), 100);
+}
+
+/**
+ * 是否有可用于贴地测量的地形。
+ *
+ * 没有地形时 EarthSDK 的贴地测量会调用
+ * sampleTerrainMostDetailed(EllipsoidTerrainProvider)，Cesium 会抛
+ * DeveloperError；所以这里检测并禁用贴地开关。
+ */
+function refreshTerrainAvailability(): void {
+  try {
+    const viewer = (objm as unknown as { activeViewer?: { viewer?: any } })
+      .activeViewer?.viewer;
+    const Cesium = (window as unknown as { Cesium?: any }).Cesium;
+    if (!viewer || !Cesium) {
+      terrainAvailable.value = false;
+      return;
+    }
+    const provider = viewer.terrainProvider ?? viewer.scene?.globe?.terrainProvider;
+    const Ellipsoid = Cesium.EllipsoidTerrainProvider;
+    terrainAvailable.value = !!provider && !(Ellipsoid && provider instanceof Ellipsoid);
+  } catch {
+    terrainAvailable.value = false;
+  }
 }
 
 /** 切换在线底图；底图独立于工程图层，切换工程不会销毁 */
@@ -523,6 +555,8 @@ function applyProject(project: NormalizedProject | null) {
     const stored = projectStyles[path];
     if (stored) applyStyleToPath(path, stored);
   }
+  // 地形图层创建后 provider 才会就绪，稍后再判断一次
+  setTimeout(refreshTerrainAvailability, 800);
   console.info(
     `[SinianGIS-Web] 工程「${project.title}」: 已加载 ${result.created.length} 个图层, ` +
       `${result.unreachable.length} 个不可用（本地路径或浏览器不支持的类型）`,
@@ -629,6 +663,16 @@ function toggleMeasure() {
 function clearMeasure() {
   measure.clear();
   measureSummary.value = '';
+}
+
+/** 测量线贴地开关（已有测量线立即生效；需要地形图层） */
+function toggleMeasureGround(on: boolean): void {
+  if (on && !terrainAvailable.value) {
+    console.warn('[measure] 没有地形图层，无法启用贴地');
+    return;
+  }
+  measureGround.value = on;
+  measure.setGround(on);
 }
 
 /** 图层树里切换某个图层的显示/隐藏 */
