@@ -55,8 +55,17 @@ export function fillAlpha(alpha: number): number {
   return clamp01(alpha) * 0.35;
 }
 
+/** 影像/栅格图层的样式 */
+export interface ImageryStyle {
+  /** 0..1 */
+  opacity: number;
+}
+
+/** WebStyles 里的一条样式：矢量或影像 */
+export type LayerStyle = VectorStyle | ImageryStyle;
+
 /** 图层路径 -> 样式 */
-export type ProjectStyles = Record<string, VectorStyle>;
+export type ProjectStyles = Record<string, LayerStyle>;
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
@@ -85,6 +94,27 @@ export function sanitizeStyle(input: unknown): VectorStyle | null {
     style.labelSize = Math.min(32, Math.max(8, s.labelSize));
   }
   return style;
+}
+
+/** 校验影像透明度样式 */
+export function sanitizeImageryStyle(input: unknown): ImageryStyle | null {
+  if (!input || typeof input !== 'object') return null;
+  const opacity = (input as { opacity?: unknown }).opacity;
+  if (!isFiniteNumber(opacity)) return null;
+  return { opacity: clamp01(opacity) };
+}
+
+/**
+ * 校验 WebStyles 中的任意条目。
+ *
+ * 通过字段形状区分旧版本写入的矢量样式与影像透明度样式，
+ * 不需要额外版本标记。
+ */
+export function sanitizeLayerStyle(input: unknown): LayerStyle | null {
+  if (!input || typeof input !== 'object') return null;
+  if ('strokeHex' in input) return sanitizeStyle(input);
+  if ('opacity' in input) return sanitizeImageryStyle(input);
+  return null;
 }
 
 /**
@@ -126,7 +156,7 @@ export function parseProjectStyles(raw: unknown): ProjectStyles {
   const container = (raw as { WebStyles?: unknown }).WebStyles;
   if (!container || typeof container !== 'object') return out;
   for (const [path, value] of Object.entries(container as Record<string, unknown>)) {
-    const style = sanitizeStyle(value);
+    const style = sanitizeLayerStyle(value);
     if (style) out[path] = style;
   }
   return out;

@@ -69,7 +69,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | 图层显隐 | ✅ | 单个图层或整组切换显示/隐藏；未加载图层禁用 |
 | 状态栏读数 | ✅ | 鼠标位置实时显示经纬度/高程 |
 | 图层定位 | ✅ | 双击图层飞到其范围（GeoJSON 按包围盒，影像按 rectangle）；定位后切换为 Map 导航模式 |
-| 矢量样式 | ✅ | 选中矢量图层后可改线色/线宽/填充色/透明度，并可选择属性字段做标注；样式写入 `.sj` 扩展字段 `WebStyles` |
+| 图层样式 | ✅ | 矢量：线色/线宽/填充色/透明度/属性标注；影像：透明度；写入 `.sj` 扩展字段 `WebStyles` |
 | 拖拽打开 | ✅ | 把 `.sj` 文件直接拖进窗口即可打开 |
 | 工程持久化 | ✅ | 刷新后恢复标签页/场景/视点；最多 20 个工程，存于 localStorage |
 | **视点恢复** | ✅ | 打开工程自动飞到 `.sj` 里保存的视点；图层树中点击视点可跳转 |
@@ -77,7 +77,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile 与 GeoTIFF（见下方能力边界） |
 | 距离测量 | ✅ | 左键布点、右键清空；工具栏与球面标签同步显示累计距离；加载地形后可勾选「贴地」 |
-| 单元测试 | ✅ | `npm test`（128 项，覆盖 .sj 解析、本地匹配、Shapefile 解析、视点换算、持久化、坐标/包围盒、底图、样式与标注字段、分享链接、距离计算、图层 id） |
+| 单元测试 | ✅ | `npm test`（136 项，覆盖 .sj 解析、本地匹配、Shapefile 解析、视点换算、持久化、坐标/包围盒、底图、样式/标注/透明度、分享链接、距离计算、图层 id） |
 
 ### 本地数据能力边界
 
@@ -139,13 +139,15 @@ Web 端把矢量样式写在这个可选字段里（以图层原始路径为 key
 
 ```json
 {
+  "LocalImage": ["C:/data/a.tif"],
   "LocalVector": ["C:/data/c.shp"],
   "WebStyles": {
     "C:/data/c.shp": {
       "strokeHex": "#ff3b30", "strokeWidth": 2,
       "fillHex": "#ff3b30", "alpha": 1,
       "labelField": "NAME", "labelSize": 14
-    }
+    },
+    "C:/data/a.tif": { "opacity": 0.6 }
   }
 }
 ```

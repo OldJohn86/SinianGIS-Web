@@ -46,6 +46,12 @@
           :fields="selectedLabelFields"
           @change="applyStyle"
         />
+        <ImageryStylePanel
+          v-else-if="selectedImageryStyle && selectedPath"
+          :path="selectedPath"
+          :style="selectedImageryStyle"
+          @change="applyImageryStyle"
+        />
       </LayerTree>
       <div class="viewport" ref="viewportRef"></div>
     </div>
@@ -63,6 +69,7 @@ import TabBar from './components/TabBar.vue';
 import LayerTree from './components/LayerTree.vue';
 import StatusBar from './components/StatusBar.vue';
 import StylePanel from './components/StylePanel.vue';
+import ImageryStylePanel from './components/ImageryStylePanel.vue';
 import {
   projectState,
   importProjectFromText,
@@ -87,6 +94,7 @@ import {
   parseProjectStyles,
   rgbToHex,
   writeProjectStyles,
+  type ImageryStyle,
   type ProjectStyles,
   type VectorStyle,
 } from './core/style';
@@ -150,6 +158,8 @@ const sharedUrl = parseShareParams(window.location.search, window.location.href)
 /** 当前选中的图层及其矢量样式（图层树底部面板） */
 const selectedPath = ref<string | null>(null);
 const selectedStyle = ref<VectorStyle | null>(null);
+/** 选中影像图层时的透明度样式 */
+const selectedImageryStyle = ref<ImageryStyle | null>(null);
 /** 当前选中图层的可用属性字段（标注下拉） */
 const selectedLabelFields = ref<string[]>([]);
 /** 当前工程的图层样式（对应 .sj 扩展字段 WebStyles） */
@@ -366,21 +376,37 @@ function labelFieldsOf(obj: VectorSceneObject): string[] {
   }
 }
 
-/** 单击图层：选中；矢量图层显示样式面板 */
+/** 单击图层：矢量显示样式面板，影像显示透明度面板 */
 function selectLayer(path: string): void {
   selectedPath.value = path;
+  selectedStyle.value = null;
+  selectedImageryStyle.value = null;
+  selectedLabelFields.value = [];
+
   const layer = current.value?.layers.find((l) => l.path === path);
   const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
-    | VectorSceneObject
+    | (VectorSceneObject & { opacity?: unknown })
     | undefined;
-  if (!obj || layer?.kind !== 'vector') {
-    selectedStyle.value = null;
-    selectedLabelFields.value = [];
+  if (!obj || !layer) return;
+
+  if (layer.kind === 'vector') {
+    selectedLabelFields.value = labelFieldsOf(obj);
+    // 优先使用工程里保存的样式，避免面板显示的是图层默认色
+    const stored = projectStyles[path];
+    selectedStyle.value = stored && 'strokeHex' in stored
+      ? stored
+      : styleFromObject(obj);
     return;
   }
-  selectedLabelFields.value = labelFieldsOf(obj);
-  // 优先使用工程里保存的样式，避免面板显示的是图层默认色
-  selectedStyle.value = projectStyles[path] ?? styleFromObject(obj);
+
+  // 影像/地形（本地 GeoTIFF 地形会渲染成 ESImageryLayer）
+  if ((layer.kind === 'image' || layer.kind === 'terrain')
+    && typeof obj.opacity === 'number') {
+    const stored = projectStyles[path];
+    selectedImageryStyle.value = stored && 'opacity' in stored
+      ? stored
+      : { opacity: clamp01(obj.opacity) };
+  }
 }
 
 /** 把样式写入场景对象（不负责保存） */
@@ -398,6 +424,35 @@ function applyStyleToPath(path: string, style: VectorStyle): void {
     obj.textFontSize = style.labelSize ?? 14;
   } catch (e) {
     console.warn('[style] 应用样式失败', path, e);
+  }
+}
+
+/** 把透明度写入影像图层（不负责保存） */
+function applyImageryStyleToPath(path: string, style: ImageryStyle): void {
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
+    | { opacity?: unknown }
+    | undefined;
+  if (!obj) return;
+  try {
+    obj.opacity = clamp01(style.opacity);
+  } catch (e) {
+    console.warn('[style] 应用影像透明度失败', path, e);
+  }
+}
+
+/** 影像透明度修改：写场景对象、工程 JSON 与本地存储 */
+function applyImageryStyle(style: ImageryStyle): void {
+  const normalized = { opacity: clamp01(style.opacity) };
+  selectedImageryStyle.value = normalized;
+  const path = selectedPath.value;
+  if (!path) return;
+  projectStyles[path] = normalized;
+  applyImageryStyleToPath(path, normalized);
+
+  const project = current.value;
+  if (project) {
+    writeProjectStyles(project.raw, projectStyles);
+    persistProjects();
   }
 }
 
@@ -533,6 +588,7 @@ function applyProject(project: NormalizedProject | null) {
   loadedPaths.value = [];
   selectedPath.value = null;
   selectedStyle.value = null;
+  selectedImageryStyle.value = null;
   selectedLabelFields.value = [];
   for (const key of Object.keys(projectStyles)) delete projectStyles[key];
   measure.clear();
@@ -550,10 +606,12 @@ function applyProject(project: NormalizedProject | null) {
   unreachable.value = result.unreachable;
   loadedPaths.value = result.created;
   createdItems = result.items;
-  // 恢复 .sj 里保存的矢量样式
+  // 恢复 .sj 里保存的图层样式（矢量样式 / 影像透明度）
   for (const path of result.created) {
     const stored = projectStyles[path];
-    if (stored) applyStyleToPath(path, stored);
+    if (!stored) continue;
+    if ('strokeHex' in stored) applyStyleToPath(path, stored);
+    else applyImageryStyleToPath(path, stored);
   }
   // 地形图层创建后 provider 才会就绪，稍后再判断一次
   setTimeout(refreshTerrainAvailability, 800);

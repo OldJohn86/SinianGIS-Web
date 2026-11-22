@@ -363,6 +363,23 @@ eq('labelFieldsOfGeoJson: 非要素集合', st.labelFieldsOfGeoJson({
   type: 'LineString', coordinates: [],
 }), []);
 
+eq('sanitizeImageryStyle: 透明度', st.sanitizeImageryStyle({ opacity: 0.4 }), { opacity: 0.4 });
+eq('sanitizeImageryStyle: 钳制', st.sanitizeImageryStyle({ opacity: 2 }), { opacity: 1 });
+eq('sanitizeImageryStyle: 非法', st.sanitizeImageryStyle({ opacity: 'x' }), null);
+eq('sanitizeLayerStyle: 矢量', st.sanitizeLayerStyle(validStyle)?.strokeHex, '#00ff00');
+eq('sanitizeLayerStyle: 影像', st.sanitizeLayerStyle({ opacity: 0.3 }), { opacity: 0.3 });
+eq('sanitizeLayerStyle: 无法识别', st.sanitizeLayerStyle({ foo: 1 }), null);
+
+const mixed = st.parseProjectStyles({
+  WebStyles: {
+    'C:/a.shp': validStyle,
+    'C:/b.tif': { opacity: 0.3 },
+    'C:/bad': { foo: 1 },
+  },
+});
+eq('parseProjectStyles: 混合类型', Object.keys(mixed).sort(), ['C:/a.shp', 'C:/b.tif']);
+eq('parseProjectStyles: 影像透明度', mixed['C:/b.tif'], { opacity: 0.3 });
+
 const rawStyles = {
   WebStyles: {
     'C:/a.shp': validStyle,
