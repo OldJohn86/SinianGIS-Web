@@ -10,6 +10,7 @@ import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { DOMParser as XmlDOMParser } from '@xmldom/xmldom';
+import { zipSync, strToU8 } from 'fflate';
 
 // src/core/kml.ts 在浏览器里用全局 DOMParser；Node 测试用 xmldom 替代
 globalThis.DOMParser = XmlDOMParser;
@@ -35,6 +36,7 @@ await build({
     join(ROOT, 'src/core/kml.ts'),
     join(ROOT, 'src/core/dxf.ts'),
     join(ROOT, 'src/core/recent.ts'),
+    join(ROOT, 'src/core/kmz.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -59,6 +61,7 @@ const flt = await import(pathToFileURL(join(OUT, 'core/filter.js')).href);
 const kmlmod = await import(pathToFileURL(join(OUT, 'core/kml.js')).href);
 const dxfmod = await import(pathToFileURL(join(OUT, 'core/dxf.js')).href);
 const rc = await import(pathToFileURL(join(OUT, 'core/recent.js')).href);
+const kmzmod = await import(pathToFileURL(join(OUT, 'core/kmz.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -115,7 +118,7 @@ eq('classify: tif 支持（geotiff.js 解析）', ld.classify('a.tif').ok, true)
 eq('classify: img 不支持', ld.classify('a.img').ok, false);
 eq('classify: shp 支持（shpjs 解析）', ld.classify('a.shp').ok, true);
 eq('classify: kml 支持（togeojson 解析）', ld.classify('a.kml').ok, true);
-eq('classify: kmz 不支持（需解压）', ld.classify('a.kmz').ok, false);
+eq('classify: kmz 支持（内存解压）', ld.classify('a.kmz').ok, true);
 eq('classify: dxf 支持（dxf-parser 解析）', ld.classify('a.dxf').ok, true);
 eq('classify: png 无地理参考', ld.classify('a.png').ok, false);
 eq('fileNameOf', ld.fileNameOf('C:/x/y/z.geojson'), 'z.geojson');
@@ -505,6 +508,30 @@ try {
   emptyKmlThrew = true;
 }
 eq('kml: 空文件报错', emptyKmlThrew, true);
+
+// ---------- kmz.ts ----------
+const kmzBytes = zipSync({ 'doc.kml': strToU8(KML_TEXT) });
+const kmzFc = await kmzmod.loadKmz(new File([kmzBytes], 'test.kmz'));
+eq('kmz: 要素数', kmzFc.features.length, 2);
+eq('kmz: 点几何', kmzFc.features[0].geometry.type, 'Point');
+
+let noKmlThrew = false;
+try {
+  await kmzmod.loadKmz(new File([
+    zipSync({ 'readme.txt': strToU8('no kml here') }),
+  ], 'no-kml.kmz'));
+} catch {
+  noKmlThrew = true;
+}
+eq('kmz: 无 KML 文件报错', noKmlThrew, true);
+
+let badZipThrew = false;
+try {
+  await kmzmod.loadKmz(new File([new Uint8Array([1, 2, 3])], 'bad.kmz'));
+} catch {
+  badZipThrew = true;
+}
+eq('kmz: 解压失败报错', badZipThrew, true);
 
 // ---------- dxf.ts ----------
 const DXF_TEXT = [
