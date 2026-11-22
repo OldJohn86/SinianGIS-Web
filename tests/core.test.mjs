@@ -9,6 +9,10 @@ import { pathToFileURL } from 'node:url';
 import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { DOMParser as XmlDOMParser } from '@xmldom/xmldom';
+
+// src/core/kml.ts 在浏览器里用全局 DOMParser；Node 测试用 xmldom 替代
+globalThis.DOMParser = XmlDOMParser;
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const OUT = join(ROOT, '.test-out');
@@ -28,6 +32,7 @@ await build({
     join(ROOT, 'src/core/share.ts'),
     join(ROOT, 'src/core/measure.ts'),
     join(ROOT, 'src/core/filter.ts'),
+    join(ROOT, 'src/core/kml.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -49,6 +54,7 @@ const st = await import(pathToFileURL(join(OUT, 'core/style.js')).href);
 const share = await import(pathToFileURL(join(OUT, 'core/share.js')).href);
 const ms = await import(pathToFileURL(join(OUT, 'core/measure.js')).href);
 const flt = await import(pathToFileURL(join(OUT, 'core/filter.js')).href);
+const kmlmod = await import(pathToFileURL(join(OUT, 'core/kml.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -104,6 +110,8 @@ eq('classify: geojson 可用', ld.classify('a.geojson').ok, true);
 eq('classify: tif 支持（geotiff.js 解析）', ld.classify('a.tif').ok, true);
 eq('classify: img 不支持', ld.classify('a.img').ok, false);
 eq('classify: shp 支持（shpjs 解析）', ld.classify('a.shp').ok, true);
+eq('classify: kml 支持（togeojson 解析）', ld.classify('a.kml').ok, true);
+eq('classify: kmz 不支持（需解压）', ld.classify('a.kmz').ok, false);
 eq('classify: dxf 不支持', ld.classify('a.dxf').ok, false);
 eq('classify: png 无地理参考', ld.classify('a.png').ok, false);
 eq('fileNameOf', ld.fileNameOf('C:/x/y/z.geojson'), 'z.geojson');
@@ -435,6 +443,27 @@ eq('filterLayers: 无匹配', flt.filterLayers(layerSamples, 'zzz'), []);
 const vpSamples = [{ name: '主城区' }, { name: '工业园' }];
 eq('filterViewPoints: 中文', flt.filterViewPoints(vpSamples, '城区').map((v) => v.name), ['主城区']);
 eq('filterViewPoints: 空查询', flt.filterViewPoints(vpSamples, ' ').length, 2);
+
+// ---------- kml.ts ----------
+const KML_TEXT = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <Placemark><name>A</name><Point><coordinates>120,30,0</coordinates></Point></Placemark>
+  <Placemark><name>B</name><LineString><coordinates>120,30,0 121,31,0</coordinates></LineString></Placemark>
+</Document></kml>`;
+const kmlFc = await kmlmod.loadKml(new File([KML_TEXT], 'test.kml'));
+eq('kml: 要素数', kmlFc.features.length, 2);
+eq('kml: 点几何', kmlFc.features[0].geometry.type, 'Point');
+eq('kml: 名称属性', kmlFc.features[0].properties?.name, 'A');
+eq('kml: 线几何', kmlFc.features[1].geometry.type, 'LineString');
+let emptyKmlThrew = false;
+try {
+  await kmlmod.loadKml(new File([
+    '<kml xmlns="http://www.opengis.net/kml/2.2"><Document/></kml>',
+  ], 'empty.kml'));
+} catch {
+  emptyKmlThrew = true;
+}
+eq('kml: 空文件报错', emptyKmlThrew, true);
 
 // ---------- share.ts ----------
 eq('sanitizeShareUrl: https', share.sanitizeShareUrl('https://e.com/a.sj'),

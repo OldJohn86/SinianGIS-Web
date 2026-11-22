@@ -9,6 +9,7 @@
  * 能力边界（务必诚实，不做无声失败）：
  *   - ✅ 矢量：.geojson / .json —— 直接读文本并解析为对象
  *   - ✅ 矢量：.shp —— 用 shpjs 解析，自动匹配同目录的 .dbf/.prj/.cpg
+ *   - ✅ 矢量：.kml —— 用 @tmcw/togeojson 解析（.kmz 需先解压）
  *   - ✅ 影像/地形：.tif/.tiff —— 用 geotiff.js 解析后作为单张影像
  *   - ❌ ERDAS IMG（.img）—— 浏览器端没有 GDAL，需要转换
  *   - ❌ DXF —— 需要转换
@@ -50,7 +51,10 @@ export function classify(path: string): { ok: boolean; reason?: string } {
   const ext = extOf(path);
 
   // GeoJSON 直接解析；GeoTIFF 用 geotiff.js 解析后作为单张影像
-  if (['.geojson', '.json'].includes(ext)) return { ok: true };
+  if (['.geojson', '.json', '.kml'].includes(ext)) return { ok: true };
+  if (ext === '.kmz') {
+    return { ok: false, reason: 'KMZ 是压缩包，请先解压为 .kml' };
+  }
   if (['.tif', '.tiff'].includes(ext)) return { ok: true };
   if (['.img'].includes(ext)) {
     return { ok: false, reason: 'ERDAS IMG 暂不支持，请转成 GeoTIFF' };

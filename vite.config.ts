@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
         'lerc',
         'nosleep.js',
         'shpjs',
+        '@tmcw/togeojson',
       ],
     },
   };
