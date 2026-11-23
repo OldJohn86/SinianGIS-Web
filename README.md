@@ -80,7 +80,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML/KMZ、DXF 与 GeoTIFF（见下方能力边界） |
 | 测量工具 | ✅ | 距离与面积：左键布点、右键清空；工具栏与球面标签同步显示结果；支持贴地（需高程地形） |
-| 单元测试 | ✅ | `npm test`（205 项，覆盖 .sj 解析、本地匹配、Shapefile/KML/KMZ/DXF 解析、视点换算、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离/面积计算、标题校验、图层 id） |
+| 单元测试 | ✅ | `npm test`（207 项，覆盖 .sj 解析、本地匹配、Shapefile/KML/KMZ/DXF 解析、IMG 提示、视点换算、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离/面积计算、标题校验、图层 id） |
 
 ### 本地数据能力边界
 
@@ -103,6 +103,14 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 - 必须是**经纬度坐标**（EPSG:4326）；投影坐标（UTM/WebMercator）会明确报错，不做重投影
 - 超过 4096px 会被缩放至 4096，避免爆显存
 - `.sj` 里的**地形**（`LocalTerrain`）用 GeoTIFF 时只能作为影像叠加，**不产生真实高程**
+
+**ERDAS IMG 的注意事项**：
+- Web 端暂不集成（需 ~11.6 MB 的 GDAL-WASM，可行性见 [调研文档](docs/ERDAS_IMG_RESEARCH.md)）
+- 请先在有 GDAL 的环境转换：
+
+```bash
+gdalwarp -t_srs EPSG:4326 -of GTiff -co COMPRESS=DEFLATE input.img output.tif
+```
 
 **Shapefile 的注意事项**：
 - 需要把同目录的 `.dbf`（属性）和 `.prj`（坐标系）一起选进来，按文件名（大小写不敏感）自动匹配

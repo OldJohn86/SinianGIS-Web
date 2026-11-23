@@ -138,7 +138,7 @@ import {
   sceneObjectIdForLayer,
   type LoadResult,
 } from './core/sceneBridge';
-import { matchAssets, readJson } from './core/localData';
+import { IMG_CONVERT_COMMAND, matchAssets, readJson } from './core/localData';
 import { loadGeoTiff } from './core/geotiff';
 import { loadShapefile } from './core/shapefile';
 import { loadKml } from './core/kml';
@@ -785,9 +785,13 @@ async function linkLocalData() {
     }
 
     applyProject(project);
+    const hasImg = project.layers.some((l) => /\.img$/i.test(l.path));
     alert(
       `已关联 ${loaded} 个本地文件` +
-        (problems.length ? `\n\n未加载：\n${problems.slice(0, 8).join('\n')}` : ''),
+        (problems.length ? `\n\n未加载：\n${problems.slice(0, 8).join('\n')}` : '') +
+        (hasImg
+          ? `\n\nERDAS IMG 需先转换为 GeoTIFF（在有 GDAL 的环境执行）：\n${IMG_CONVERT_COMMAND}`
+          : ''),
     );
   };
   input.click();

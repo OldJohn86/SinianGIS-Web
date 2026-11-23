@@ -41,6 +41,10 @@ export function fileNameOf(path: string): string {
   return clean.substring(clean.lastIndexOf('/') + 1);
 }
 
+/** 推荐的 ERDAS IMG -> GeoTIFF 转换命令（在有 GDAL 的环境执行） */
+export const IMG_CONVERT_COMMAND =
+  'gdalwarp -t_srs EPSG:4326 -of GTiff -co COMPRESS=DEFLATE input.img output.tif';
+
 /**
  * 该类型能否在浏览器端直接使用。
  *
@@ -55,7 +59,7 @@ export function classify(path: string): { ok: boolean; reason?: string } {
   if (ext === '.kmz') return { ok: true };
   if (['.tif', '.tiff'].includes(ext)) return { ok: true };
   if (['.img'].includes(ext)) {
-    return { ok: false, reason: 'ERDAS IMG 暂不支持，请转成 GeoTIFF' };
+    return { ok: false, reason: 'ERDAS IMG 暂不支持，请先用 GDAL 转为 GeoTIFF' };
   }
   if (ext === '.shp') return { ok: true };
   if (ext === '.dxf') return { ok: true };

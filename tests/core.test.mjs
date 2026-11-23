@@ -122,6 +122,10 @@ throws('normalize: 拒绝数组根节点', () => sj.normalizeProject([], 'k', 'T
 eq('classify: geojson 可用', ld.classify('a.geojson').ok, true);
 eq('classify: tif 支持（geotiff.js 解析）', ld.classify('a.tif').ok, true);
 eq('classify: img 不支持', ld.classify('a.img').ok, false);
+eq('classify: img 提示转 GeoTIFF', ld.classify('a.img').reason?.includes('GeoTIFF'), true);
+eq('IMG 转换命令包含 gdalwarp/EPSG:4326',
+  ld.IMG_CONVERT_COMMAND.includes('gdalwarp')
+    && ld.IMG_CONVERT_COMMAND.includes('EPSG:4326'), true);
 eq('classify: shp 支持（shpjs 解析）', ld.classify('a.shp').ok, true);
 eq('classify: kml 支持（togeojson 解析）', ld.classify('a.kml').ok, true);
 eq('classify: kmz 支持（内存解压）', ld.classify('a.kmz').ok, true);
