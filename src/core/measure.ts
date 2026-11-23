@@ -2,11 +2,11 @@ import type { ESObjectsManager } from 'earthsdk3';
 import { pickCursor } from './geo';
 
 /**
- * 距离测量。
+ * 测量工具：距离 / 面积。
  *
- * 复用 EarthSDK3 的 ESDistanceMeasurement（继承 ESGeoLineString）：
- *   - points: [经度, 纬度, 高度][]  （单位：度 / 米）
- *   - 它自带 distance 属性（内部按大圆/Haversine 计算）
+ * 复用 EarthSDK3 的 ESDistanceMeasurement（线）与 ESAreaMeasurement（面），
+ * points 均为 [经度, 纬度, 高度]（度 / 米）。面积用球面三角形累加自行计算，
+ * 避免依赖引擎内部的异步 area 属性。
  *
  * 交互对齐 SinianGIS：左键布点、右键清空。
  */
@@ -43,6 +43,57 @@ export function measureDistance(points: LonLatAlt[]): number {
   return total;
 }
 
+const EARTH_RADIUS = 6371008.8;
+const DEG = Math.PI / 180;
+
+/** 两点之间的球面中心角（弧度） */
+function centralAngle(a: [number, number], b: [number, number]): number {
+  const dLat = (b[1] - a[1]) * DEG;
+  const dLon = (b[0] - a[0]) * DEG;
+  const h = Math.sin(dLat / 2) ** 2
+    + Math.cos(a[1] * DEG) * Math.cos(b[1] * DEG) * Math.sin(dLon / 2) ** 2;
+  return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** L'Huilier 公式计算球面三角形面积（平方米） */
+function sphericalTriangleArea(
+  a: [number, number],
+  b: [number, number],
+  c: [number, number],
+): number {
+  const A = centralAngle(b, c);
+  const B = centralAngle(a, c);
+  const C = centralAngle(a, b);
+  const s = (A + B + C) / 2;
+  const t = Math.tan(s / 2)
+    * Math.tan((s - A) / 2)
+    * Math.tan((s - B) / 2)
+    * Math.tan((s - C) / 2);
+  if (!isFinite(t) || t <= 0) return 0;
+  return 4 * Math.atan(Math.sqrt(t)) * EARTH_RADIUS * EARTH_RADIUS;
+}
+
+/** 球面多边形面积（平方米）：以首点为扇心做三角剖分 */
+export function measureArea(points: LonLatAlt[]): number {
+  if (points.length < 3) return 0;
+  const vertices = points.map((p) => [p[0], p[1]] as [number, number]);
+  let total = 0;
+  for (let i = 1; i < vertices.length - 1; i++) {
+    total += sphericalTriangleArea(vertices[0], vertices[i], vertices[i + 1]);
+  }
+  return Math.abs(total);
+}
+
+/** 面积格式化：>= 1 km² 用 km²，否则用 m² */
+export function formatArea(m2: number): string {
+  if (!isFinite(m2) || m2 <= 0) return '';
+  return m2 >= 1e6
+    ? `面积 ${(m2 / 1e6).toFixed(3)} km²`
+    : `面积 ${m2.toFixed(1)} m²`;
+}
+
+export type MeasureMode = 'distance' | 'area';
+
 export class MeasureController {
   private objm: ESObjectsManager;
   private enabled = false;
@@ -55,6 +106,8 @@ export class MeasureController {
   private container: HTMLElement | null = null;
   /** 测量线是否贴地 */
   private ground = false;
+  /** 距离 / 面积 */
+  private mode: MeasureMode = 'distance';
 
   /** 距离变化时回调，用于更新工具栏文字 */
   onChange: ((summary: string) => void) | null = null;
@@ -78,6 +131,18 @@ export class MeasureController {
   /** 调试/测试用：当前测量对象 */
   get currentObject(): MeasureObject | null {
     return this.current;
+  }
+
+  /** 当前测量类型 */
+  get measureMode(): MeasureMode {
+    return this.mode;
+  }
+
+  /** 切换距离/面积；会清空当前测量结果 */
+  setMode(mode: MeasureMode): void {
+    if (this.mode === mode) return;
+    this.clear();
+    this.mode = mode;
   }
 
   /** 切换贴地；已有测量线立即生效，之后新建的也用该设置 */
@@ -137,7 +202,8 @@ export class MeasureController {
   }
 
   private render(): void {
-    if (this.points.length < 2) return;
+    const minPoints = this.mode === 'area' ? 3 : 2;
+    if (this.points.length < minPoints) return;
     if (!this.current) {
       this.current = this.createObject();
     }
@@ -203,18 +269,38 @@ export class MeasureController {
   }
 
   private createObject(): MeasureObject | null {
-    try {
-      const item = this.objm.sceneTree.createSceneObjectTreeItemFromJson({
+    const strokeStyle = {
+      width: 2,
+      widthType: 'screen',
+      color: [1, 0, 0, 1], // 红色，对齐 SinianGIS
+      ground: this.ground,
+    };
+    const json = this.mode === 'area'
+      ? {
+        type: 'ESAreaMeasurement',
+        name: '面积测量',
+        points: [...this.points],
+        strokeStyle,
+        fillStyle: {
+          ground: this.ground,
+          color: [1, 0, 0, 0.25],
+          material: '',
+          materialParams: {},
+        },
+      }
+      : {
         type: 'ESDistanceMeasurement',
         name: '距离测量',
         points: [...this.points],
-        strokeStyle: {
-          width: 2,
-          widthType: 'screen',
-          color: [1, 0, 0, 1], // 红色，对齐 SinianGIS
-          ground: this.ground,
-        },
-      });
+        strokeStyle,
+      };
+
+    try {
+      const item = this.objm.sceneTree.createSceneObjectTreeItemFromJson(
+        json as Parameters<
+          ESObjectsManager['sceneTree']['createSceneObjectTreeItemFromJson']
+        >[0],
+      );
       const obj = (item as unknown as { sceneObject?: MeasureObject })?.sceneObject;
       return obj ?? null;
     } catch (e) {
@@ -239,7 +325,16 @@ export class MeasureController {
     return this.points.length < 2 ? 0 : this.distanceMeters();
   }
 
+  /** 当前面积（平方米），供调试/测试读取 */
+  get area(): number {
+    return this.points.length < 3 ? 0 : measureArea(this.points);
+  }
+
   summary(): string {
+    if (this.mode === 'area') {
+      if (this.points.length < 3) return '';
+      return formatArea(measureArea(this.points));
+    }
     if (this.points.length < 2) return '';
     const d = this.distanceMeters();
     if (!isFinite(d)) return '';

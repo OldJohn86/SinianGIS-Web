@@ -545,6 +545,17 @@ eq('measureDistance: 折线累加',
   +((ms.measureDistance([[0, 0, 0], [1, 0, 0]])
     + ms.measureDistance([[1, 0, 0], [2, 0, 0]])) / 1000).toFixed(2));
 
+const square1deg = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]];
+eq('measureArea: 赤道 1°×1° ≈ 12364 km²',
+  Math.abs(ms.measureArea(square1deg) / 1e6 - 12364) < 5, true);
+eq('measureArea: 三角形约为一半',
+  Math.abs(ms.measureArea([[0, 0, 0], [1, 0, 0], [0, 1, 0]]) / 1e6 - 6182) < 5, true);
+eq('measureArea: 点数不足', ms.measureArea([[0, 0, 0], [1, 1, 0]]), 0);
+eq('measureArea: 共线退化', ms.measureArea([[0, 0, 0], [1, 0, 0], [2, 0, 0]]), 0);
+eq('formatArea: km²', ms.formatArea(12364000), '面积 12.364 km²');
+eq('formatArea: m²', ms.formatArea(500), '面积 500.0 m²');
+eq('formatArea: 非正', [ms.formatArea(0), ms.formatArea(NaN)], ['', '']);
+
 // ---------- filter.ts ----------
 eq('matchesQuery: 空查询', flt.matchesQuery('任意', ''), true);
 eq('matchesQuery: 大小写不敏感', flt.matchesQuery('Forest', 'for'), true);

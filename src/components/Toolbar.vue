@@ -23,6 +23,16 @@
       @click="$emit('toggle-measure')"
     >{{ measuring ? '测量中' : '测量' }}</button>
     <button :disabled="!measuring" @click="$emit('measure-clear')">清空</button>
+    <select
+      class="measure-mode"
+      :disabled="!measuring"
+      :value="measureMode"
+      title="测量类型"
+      @change="onMeasureMode"
+    >
+      <option value="distance">距离</option>
+      <option value="area">面积</option>
+    </select>
     <label
       class="ground-toggle"
       :class="{ disabled: measureGroundDisabled }"
@@ -79,11 +89,13 @@
 <script setup lang="ts">
 import { nextTick } from 'vue';
 import { BASEMAPS, type BasemapId } from '../core/basemaps';
+import type { MeasureMode } from '../core/measure';
 
 const props = defineProps<{
   projectCount: number;
   measuring: boolean;
   measureSummary: string;
+  measureMode: MeasureMode;
   measureGround: boolean;
   measureGroundDisabled: boolean;
   basemap: BasemapId;
@@ -102,6 +114,7 @@ const emit = defineEmits<{
   'save-viewpoint': [];
   'toggle-measure': [];
   'measure-clear': [];
+  'measure-mode': [mode: MeasureMode];
   'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];
@@ -122,6 +135,10 @@ function onTerrain(e: Event): void {
 
 function onMeasureGround(e: Event): void {
   emit('measure-ground', (e.target as HTMLInputElement).checked);
+}
+
+function onMeasureMode(e: Event): void {
+  emit('measure-mode', (e.target as HTMLSelectElement).value as MeasureMode);
 }
 
 function onRecent(e: Event): void {
@@ -169,4 +186,13 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-size: 11.5px;
 }
 .recent:disabled { opacity: 0.45; cursor: default; }
+.measure-mode {
+  height: 22px;
+  background: #2a2b2f;
+  color: #d0d3d8;
+  border: 1px solid #4a4d54;
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+.measure-mode:disabled { opacity: 0.45; cursor: default; }
 </style>

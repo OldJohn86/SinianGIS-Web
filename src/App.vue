@@ -12,6 +12,8 @@
       @toggle-tree="showTree = !showTree"
       :measuring="measuring"
       :measure-summary="measureSummary"
+      :measure-mode="measureMode"
+      @measure-mode="setMeasureMode"
       :measure-ground="measureGround"
       :measure-ground-disabled="!measuring || !terrainAvailable"
       @measure-ground="toggleMeasureGround"
@@ -161,7 +163,7 @@ import {
 function afterNextFrame(fn: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(fn));
 }
-import { MeasureController } from './core/measure';
+import { MeasureController, type MeasureMode } from './core/measure';
 import { disableCesiumIon } from './core/cesiumIon';
 import type { NormalizedProject } from './types/sj';
 
@@ -178,6 +180,8 @@ const objm = new ESObjectsManager(ESCesiumViewer);
 const measure = new MeasureController(objm);
 const measuring = ref(false);
 const measureSummary = ref('');
+/** 测量类型：距离 / 面积 */
+const measureMode = ref<MeasureMode>('distance');
 /** 测量线是否贴地 */
 const measureGround = ref(false);
 /** 是否存在非椭球地形（没有地形时贴地测量会触发 Cesium DeveloperError） */
@@ -884,6 +888,13 @@ function toggleMeasure() {
 
 function clearMeasure() {
   measure.clear();
+  measureSummary.value = '';
+}
+
+/** 切换距离/面积测量（会清空当前测量结果） */
+function setMeasureMode(mode: MeasureMode): void {
+  measure.setMode(mode);
+  measureMode.value = mode;
   measureSummary.value = '';
 }
 
