@@ -93,7 +93,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **KML (`.kml`)** | ✅ | @tmcw/togeojson 解析（点/线/面与名称属性） |
 | **KMZ (`.kmz`)** | ✅ | fflate 内存解压后按 KML 解析（取 doc.kml 或第一个 .kml） |
 | **GeoTIFF (`.tif`/`.tiff`)** | ✅ | geotiff.js 解析 → 转 PNG → 单张影像显示 |
-| ERDAS IMG (`.img`) | ❌ | 请转 GeoTIFF |
+| ERDAS IMG (`.img`) | ❌ | 浏览器端需 GDAL-WASM；可行性见 [调研文档](docs/ERDAS_IMG_RESEARCH.md)，优先转 GeoTIFF |
 | **DXF (`.dxf`)** | ✅ | dxf-parser 解析点/线/圆/多段线等；CAD 坐标直接按经纬度使用，超出 ±180/±90 会报错 |
 | 单张图片 (`.png`/`.jpg`) | ❌ | 运行期无地理参考（GeoTIFF 自带参考，所以可用） |
 | 倾斜摄影目录 | ❌ | 需先转 3D Tiles |
