@@ -67,7 +67,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | 关闭确认 | ✅ | 关闭工程前弹窗确认，可勾选「不再提示」；工程仍保留在最近列表 |
 | 图层树 | ✅ | 按影像/地形/矢量/倾斜摄影分组，分组可折叠；支持按图层名/路径与视点名搜索 |
 | 在线底图 | ✅ | 无 / 影像 / 街道（ArcGIS），独立于工程图层，切换工程不丢失 |
-| 在线地形 | ✅ | 可选 Cesium World Terrain（需 ion Access Token，存于 localStorage）；就绪后可解锁贴地测量 |
+| 在线地形 | ✅ | 可选 Cesium World Terrain（需 ion Access Token，存于 localStorage）；工具栏「Token」按钮可查看/更换/清除；就绪后可解锁贴地测量 |
 | 图层显隐 | ✅ | 单个图层或整组切换显示/隐藏；未加载图层禁用 |
 | 状态栏读数 | ✅ | 鼠标位置实时显示经纬度/高程 |
 | 图层定位 | ✅ | 双击图层飞到其范围（GeoJSON 按包围盒，影像按 rectangle）；定位后切换为 Map 导航模式 |

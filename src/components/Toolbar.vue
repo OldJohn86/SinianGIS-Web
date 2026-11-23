@@ -69,6 +69,13 @@
       />
       地形
     </label>
+    <button
+      class="token-btn"
+      :title="ionTokenSaved
+        ? 'Cesium ion Token：已保存（点击查看/更换/清除）'
+        : 'Cesium ion Token：未保存（点击设置）'"
+      @click="$emit('manage-ion-token')"
+    >Token</button>
 
     <label class="basemap" title="在线底图，独立于工程图层">
       底图
@@ -102,6 +109,7 @@ const props = defineProps<{
   basemapDisabled: boolean;
   terrain: boolean;
   terrainDisabled: boolean;
+  ionTokenSaved: boolean;
   /** 最近关闭的工程标题，供下拉菜单显示 */
   recentTitles: string[];
 }>();
@@ -120,6 +128,7 @@ const emit = defineEmits<{
   basemap: [id: string];
   'open-recent': [index: number];
   'toggle-terrain': [on: boolean];
+  'manage-ion-token': [];
 }>();
 
 function onBasemap(e: Event): void {
@@ -195,4 +204,5 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-size: 11.5px;
 }
 .measure-mode:disabled { opacity: 0.45; cursor: default; }
+.token-btn { font-size: 11px; padding: 2px 6px; }
 </style>

@@ -21,9 +21,11 @@
       :basemap-disabled="!viewerReady"
       :terrain="terrainEnabled"
       :terrain-disabled="!viewerReady"
+      :ion-token-saved="ionTokenSaved"
       :recent-titles="recentTitles"
       @basemap="applyBasemap"
       @toggle-terrain="toggleTerrain"
+      @manage-ion-token="manageIonToken"
       @open-recent="openRecent"
     />
 
@@ -191,14 +193,16 @@ const cursorInfo = ref<CursorInfo | null>(null);
 /** 在线底图（独立于工程图层） */
 const basemapId = ref<BasemapId>('none');
 const viewerReady = ref(false);
+const prefStorage = browserStorage();
 /** 是否启用 Cesium World Terrain */
 const terrainEnabled = ref(false);
+/** 是否已保存 ion token（仅用于工具栏提示） */
+const ionTokenSaved = ref(!!getIonToken(prefStorage));
 /** 最近关闭的工程（独立于打开中的标签页） */
 const recentStorage = browserStorage();
 const recentProjects = ref<RecentEntry[]>(loadRecent(recentStorage));
 const recentTitles = computed(() => recentProjects.value.map((e) => e.title));
 /** 关闭确认对话框：非 null 表示正在确认该工程 */
-const prefStorage = browserStorage();
 const closeDialogKey = ref<string | null>(null);
 const closeDialogMessage = computed(() => {
   const project = projectState.projects.find((p) => p.key === closeDialogKey.value);
@@ -350,6 +354,7 @@ function toggleTerrain(on: boolean): void {
     .then((provider) => {
       viewer.terrainProvider = provider;
       saveIonToken(prefStorage, token!);
+      ionTokenSaved.value = true;
       terrainEnabled.value = true;
       setTimeout(refreshTerrainAvailability, 500);
       setTimeout(refreshTerrainAvailability, 1500);
@@ -361,6 +366,24 @@ function toggleTerrain(on: boolean): void {
       const message = e instanceof Error ? e.message : String(e ?? '');
       alert(`地形加载失败（token 无效或无网络？）：${message || '未知错误'}`);
     });
+}
+
+/** 查看/更换/清除 Cesium ion Token */
+function manageIonToken(): void {
+  const current = getIonToken(prefStorage) ?? '';
+  const input = prompt(
+    'Cesium ion Token：输入新值并确定 = 保存，留空并确定 = 清除',
+    current,
+  );
+  if (input === null) return;
+  const value = input.trim();
+  saveIonToken(prefStorage, value);
+  ionTokenSaved.value = !!value;
+  // 地形正在使用旧 token 时，按新 token 重新加载
+  if (terrainEnabled.value) {
+    toggleTerrain(false);
+    if (value) setTimeout(() => toggleTerrain(true), 150);
+  }
 }
 
 /** 切换在线底图；底图独立于工程图层，切换工程不会销毁 */
