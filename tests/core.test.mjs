@@ -39,6 +39,7 @@ await build({
     join(ROOT, 'src/core/kmz.ts'),
     join(ROOT, 'src/core/preferences.ts'),
     join(ROOT, 'src/core/terrain.ts'),
+    join(ROOT, 'src/core/ionTerrain.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -66,6 +67,7 @@ const rc = await import(pathToFileURL(join(OUT, 'core/recent.js')).href);
 const kmzmod = await import(pathToFileURL(join(OUT, 'core/kmz.js')).href);
 const prefs = await import(pathToFileURL(join(OUT, 'core/preferences.js')).href);
 const terr = await import(pathToFileURL(join(OUT, 'core/terrain.js')).href);
+const ion = await import(pathToFileURL(join(OUT, 'core/ionTerrain.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -280,6 +282,44 @@ eq('terrain: 有 availability 可用于贴地',
   terr.hasUsableTerrain({ availability: {} }, FakeEllipsoid), true);
 eq('terrain: isEllipsoidTerrain',
   terr.isEllipsoidTerrain(new FakeEllipsoid(), FakeEllipsoid), true);
+
+// ---------- ionTerrain.ts ----------
+eq('ionToken: 空存储', ion.getIonToken(new MemoryStorage()), null);
+const ionStore = new MemoryStorage();
+ion.saveIonToken(ionStore, '  abc  ');
+eq('ionToken: 保存并去空白', ion.getIonToken(ionStore), 'abc');
+ion.saveIonToken(ionStore, '   ');
+eq('ionToken: 空值删除', ion.getIonToken(ionStore), null);
+eq('ionToken: 无存储', ion.getIonToken(null), null);
+
+const fakeIonCesium = {
+  Ion: { defaultAccessToken: '' },
+  CesiumTerrainProvider: {
+    fromIonAssetId: async (id) => ({
+      assetId: id,
+      token: fakeIonCesium.Ion.defaultAccessToken,
+    }),
+  },
+};
+const ionProvider = await ion.createIonTerrainProvider(fakeIonCesium, ' tok ');
+eq('ionTerrain: 使用 asset 1', ionProvider.assetId, 1);
+eq('ionTerrain: 设置默认 token', ionProvider.token, 'tok');
+
+let ionNoApiThrew = false;
+try {
+  await ion.createIonTerrainProvider({}, 'x');
+} catch {
+  ionNoApiThrew = true;
+}
+eq('ionTerrain: 缺少 API 报错', ionNoApiThrew, true);
+
+let ionEmptyThrew = false;
+try {
+  await ion.createIonTerrainProvider(fakeIonCesium, '   ');
+} catch {
+  ionEmptyThrew = true;
+}
+eq('ionTerrain: 空 token 报错', ionEmptyThrew, true);
 
 // ---------- preferences.ts ----------
 eq('confirmClose: 默认开启', prefs.shouldConfirmClose(new MemoryStorage()), true);

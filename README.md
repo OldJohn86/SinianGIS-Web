@@ -67,6 +67,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | 关闭确认 | ✅ | 关闭工程前弹窗确认，可勾选「不再提示」；工程仍保留在最近列表 |
 | 图层树 | ✅ | 按影像/地形/矢量/倾斜摄影分组，分组可折叠；支持按图层名/路径与视点名搜索 |
 | 在线底图 | ✅ | 无 / 影像 / 街道（ArcGIS），独立于工程图层，切换工程不丢失 |
+| 在线地形 | ✅ | 可选 Cesium World Terrain（需 ion Access Token，存于 localStorage）；就绪后可解锁贴地测量 |
 | 图层显隐 | ✅ | 单个图层或整组切换显示/隐藏；未加载图层禁用 |
 | 状态栏读数 | ✅ | 鼠标位置实时显示经纬度/高程 |
 | 图层定位 | ✅ | 双击图层飞到其范围（GeoJSON 按包围盒，影像按 rectangle）；定位后切换为 Map 导航模式 |
@@ -79,7 +80,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML/KMZ、DXF 与 GeoTIFF（见下方能力边界） |
 | 距离测量 | ✅ | 左键布点、右键清空；工具栏与球面标签同步显示累计距离；加载支持高程采样的地形后可勾选「贴地」 |
-| 单元测试 | ✅ | `npm test`（190 项，覆盖 .sj 解析、本地匹配、Shapefile/KML/KMZ/DXF 解析、视点换算、持久化/最近工程/偏好/地形判断、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离计算、标题校验、图层 id） |
+| 单元测试 | ✅ | `npm test`（198 项，覆盖 .sj 解析、本地匹配、Shapefile/KML/KMZ/DXF 解析、视点换算、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离计算、标题校验、图层 id） |
 
 ### 本地数据能力边界
 

@@ -46,6 +46,20 @@
     </select>
 
     <span class="tool-sep"></span>
+    <label
+      class="terrain-toggle"
+      :class="{ disabled: terrainDisabled }"
+      :title="terrainDisabled
+        ? '地球尚未就绪'
+        : 'Cesium World Terrain（需要 ion token；提供真实高程，可解锁贴地测量）'"
+    >
+      <input
+        type="checkbox" :checked="terrain" :disabled="terrainDisabled"
+        @change="onTerrain"
+      />
+      地形
+    </label>
+
     <label class="basemap" title="在线底图，独立于工程图层">
       底图
       <select :value="basemap" :disabled="basemapDisabled" @change="onBasemap">
@@ -63,9 +77,10 @@
 </template>
 
 <script setup lang="ts">
+import { nextTick } from 'vue';
 import { BASEMAPS, type BasemapId } from '../core/basemaps';
 
-defineProps<{
+const props = defineProps<{
   projectCount: number;
   measuring: boolean;
   measureSummary: string;
@@ -73,6 +88,8 @@ defineProps<{
   measureGroundDisabled: boolean;
   basemap: BasemapId;
   basemapDisabled: boolean;
+  terrain: boolean;
+  terrainDisabled: boolean;
   /** 最近关闭的工程标题，供下拉菜单显示 */
   recentTitles: string[];
 }>();
@@ -89,10 +106,18 @@ const emit = defineEmits<{
   'toggle-tree': [];
   basemap: [id: string];
   'open-recent': [index: number];
+  'toggle-terrain': [on: boolean];
 }>();
 
 function onBasemap(e: Event): void {
   emit('basemap', (e.target as HTMLSelectElement).value);
+}
+
+function onTerrain(e: Event): void {
+  const el = e.target as HTMLInputElement;
+  emit('toggle-terrain', el.checked);
+  // 父组件可能因为取消输入/加载失败而不接受该状态；等本轮回流后还原 DOM
+  nextTick(() => { el.checked = props.terrain; });
 }
 
 function onMeasureGround(e: Event): void {
@@ -112,7 +137,8 @@ function onRecent(e: Event): void {
 button.active { background: #d9534f; border-color: #d9534f; color: #fff; }
 button:disabled { opacity: 0.45; cursor: default; }
 .drop-hint { font-size: 11px; }
-.ground-toggle {
+.ground-toggle,
+.terrain-toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -121,8 +147,10 @@ button:disabled { opacity: 0.45; cursor: default; }
   cursor: pointer;
   user-select: none;
 }
-.ground-toggle.disabled { opacity: 0.45; cursor: default; }
-.ground-toggle input { margin: 0; }
+.ground-toggle.disabled,
+.terrain-toggle.disabled { opacity: 0.45; cursor: default; }
+.ground-toggle input,
+.terrain-toggle input { margin: 0; }
 .basemap {
   display: inline-flex;
   align-items: center;

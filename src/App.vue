@@ -17,8 +17,11 @@
       @measure-ground="toggleMeasureGround"
       :basemap="basemapId"
       :basemap-disabled="!viewerReady"
+      :terrain="terrainEnabled"
+      :terrain-disabled="!viewerReady"
       :recent-titles="recentTitles"
       @basemap="applyBasemap"
+      @toggle-terrain="toggleTerrain"
       @open-recent="openRecent"
     />
 
@@ -96,6 +99,11 @@ import {
 import { createDemoProject } from './core/demoProject';
 import { basemapById, type BasemapId } from './core/basemaps';
 import { hasUsableTerrain } from './core/terrain';
+import {
+  createIonTerrainProvider,
+  getIonToken,
+  saveIonToken,
+} from './core/ionTerrain';
 import {
   fileNameFromUrl,
   findSharedProject,
@@ -179,6 +187,8 @@ const cursorInfo = ref<CursorInfo | null>(null);
 /** 在线底图（独立于工程图层） */
 const basemapId = ref<BasemapId>('none');
 const viewerReady = ref(false);
+/** 是否启用 Cesium World Terrain */
+const terrainEnabled = ref(false);
 /** 最近关闭的工程（独立于打开中的标签页） */
 const recentStorage = browserStorage();
 const recentProjects = ref<RecentEntry[]>(loadRecent(recentStorage));
@@ -301,6 +311,52 @@ function refreshTerrainAvailability(): void {
   } catch {
     terrainAvailable.value = false;
   }
+}
+
+/**
+ * 切换 Cesium World Terrain（需要用户自己的 ion token）。
+ *
+ * 与 ArcGIS 高程服务不同，CesiumTerrainProvider 提供 availability，
+ * 因此贴地测量可以使用 sampleTerrainMostDetailed。
+ */
+function toggleTerrain(on: boolean): void {
+  const viewer = (objm as unknown as { activeViewer?: { viewer?: any } })
+    .activeViewer?.viewer;
+  const Cesium = (window as unknown as { Cesium?: any }).Cesium;
+  if (!viewer || !Cesium) return;
+
+  if (!on) {
+    viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider();
+    terrainEnabled.value = false;
+    refreshTerrainAvailability();
+    return;
+  }
+
+  let token = getIonToken(prefStorage);
+  if (!token) {
+    const input = (prompt(
+      '输入 Cesium ion Access Token（用于加载 Cesium World Terrain；' +
+        '可在 cesium.com/ion 免费创建）',
+    ) ?? '').trim();
+    if (!input) return;
+    token = input;
+  }
+
+  createIonTerrainProvider(Cesium, token)
+    .then((provider) => {
+      viewer.terrainProvider = provider;
+      saveIonToken(prefStorage, token!);
+      terrainEnabled.value = true;
+      setTimeout(refreshTerrainAvailability, 500);
+      setTimeout(refreshTerrainAvailability, 1500);
+    })
+    .catch((e: unknown) => {
+      console.warn('[terrain] Cesium World Terrain 加载失败', e);
+      terrainEnabled.value = false;
+      refreshTerrainAvailability();
+      const message = e instanceof Error ? e.message : String(e ?? '');
+      alert(`地形加载失败（token 无效或无网络？）：${message || '未知错误'}`);
+    });
 }
 
 /** 切换在线底图；底图独立于工程图层，切换工程不会销毁 */
