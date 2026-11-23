@@ -26,7 +26,7 @@
     <label
       class="ground-toggle"
       :class="{ disabled: measureGroundDisabled }"
-      :title="measureGroundDisabled ? '需要先开启测量并加载地形图层' : '测量线贴地'"
+      :title="measureGroundDisabled ? '需要先开启测量并加载支持高程采样的地形' : '测量线贴地'"
     >
       <input
         type="checkbox" :checked="measureGround" :disabled="measureGroundDisabled"

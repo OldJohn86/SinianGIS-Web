@@ -69,6 +69,24 @@ export function addRecent(
   return [entry, ...entries.filter((e) => !sameEntry(e, entry))].slice(0, MAX_RECENT);
 }
 
+/** 工程重命名后同步最近列表里的标题（按原始 JSON 匹配） */
+export function renameRecent(
+  entries: RecentEntry[],
+  raw: unknown,
+  title: string,
+): RecentEntry[] {
+  const target = JSON.stringify(raw);
+  const clean = title.slice(0, 60);
+  let changed = false;
+  const next = entries.map((entry) => {
+    if (JSON.stringify(entry.raw) !== target) return entry;
+    if (entry.title === clean) return entry;
+    changed = true;
+    return { ...entry, title: clean };
+  });
+  return changed ? next : entries;
+}
+
 /** 写回 localStorage；失败时静默忽略 */
 export function saveRecent(
   entries: RecentEntry[],

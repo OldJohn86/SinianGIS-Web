@@ -95,6 +95,7 @@ import {
 } from './core/projectStore';
 import { createDemoProject } from './core/demoProject';
 import { basemapById, type BasemapId } from './core/basemaps';
+import { hasUsableTerrain } from './core/terrain';
 import {
   fileNameFromUrl,
   findSharedProject,
@@ -104,6 +105,7 @@ import { browserStorage } from './core/persist';
 import {
   addRecent,
   loadRecent,
+  renameRecent,
   saveRecent,
   type RecentEntry,
 } from './core/recent';
@@ -295,8 +297,7 @@ function refreshTerrainAvailability(): void {
       return;
     }
     const provider = viewer.terrainProvider ?? viewer.scene?.globe?.terrainProvider;
-    const Ellipsoid = Cesium.EllipsoidTerrainProvider;
-    terrainAvailable.value = !!provider && !(Ellipsoid && provider instanceof Ellipsoid);
+    terrainAvailable.value = hasUsableTerrain(provider, Cesium.EllipsoidTerrainProvider);
   } catch {
     terrainAvailable.value = false;
   }
@@ -786,11 +787,15 @@ function openRecent(index: number): void {
   }
 }
 
-/** 标签页重命名（双击标题） */
+/** 标签页重命名（双击标题），同时同步最近工程里的标题 */
 function renameProjectTab(key: string, title: string): void {
-  if (renameProject(key, title) && current.value?.key === key) {
-    triggerRef(current);
+  if (!renameProject(key, title)) return;
+  const project = projectState.projects.find((p) => p.key === key);
+  if (project) {
+    recentProjects.value = renameRecent(recentProjects.value, project.raw, project.title);
+    saveRecent(recentProjects.value, recentStorage);
   }
+  if (current.value?.key === key) triggerRef(current);
 }
 
 function openSj() {

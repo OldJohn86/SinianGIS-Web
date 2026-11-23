@@ -38,6 +38,7 @@ await build({
     join(ROOT, 'src/core/recent.ts'),
     join(ROOT, 'src/core/kmz.ts'),
     join(ROOT, 'src/core/preferences.ts'),
+    join(ROOT, 'src/core/terrain.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -64,6 +65,7 @@ const dxfmod = await import(pathToFileURL(join(OUT, 'core/dxf.js')).href);
 const rc = await import(pathToFileURL(join(OUT, 'core/recent.js')).href);
 const kmzmod = await import(pathToFileURL(join(OUT, 'core/kmz.js')).href);
 const prefs = await import(pathToFileURL(join(OUT, 'core/preferences.js')).href);
+const terr = await import(pathToFileURL(join(OUT, 'core/terrain.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -268,6 +270,17 @@ eq('persist: 淘汰最旧的', manyOut.projects[0].title, 'p5');
 ps.clearPersistedProjects(manyStore);
 eq('persist: 清空', ps.loadPersistedProjects(manyStore).projects.length, 0);
 
+// ---------- terrain.ts ----------
+class FakeEllipsoid {}
+eq('terrain: 椭球不可用', terr.hasUsableTerrain(new FakeEllipsoid(), FakeEllipsoid), false);
+eq('terrain: 无 provider', terr.hasUsableTerrain(null, FakeEllipsoid), false);
+eq('terrain: 无 availability 不可用于贴地（ArcGIS 地形）',
+  terr.hasUsableTerrain({ ready: true }, FakeEllipsoid), false);
+eq('terrain: 有 availability 可用于贴地',
+  terr.hasUsableTerrain({ availability: {} }, FakeEllipsoid), true);
+eq('terrain: isEllipsoidTerrain',
+  terr.isEllipsoidTerrain(new FakeEllipsoid(), FakeEllipsoid), true);
+
 // ---------- preferences.ts ----------
 eq('confirmClose: 默认开启', prefs.shouldConfirmClose(new MemoryStorage()), true);
 eq('confirmClose: 无存储时开启', prefs.shouldConfirmClose(null), true);
@@ -304,6 +317,18 @@ eq('recent: 坏 JSON',
 eq('recent: 版本不符', rc.loadRecent(new MemoryStorage({
   [rc.RECENT_STORAGE_KEY]: JSON.stringify({ version: 2, entries: [] }),
 })), []);
+const rrEntries = [
+  { title: 'old', raw: { LocalImage: ['C:/a.tif'] } },
+  { title: 'other', raw: { LocalVector: ['C:/b.shp'] } },
+];
+eq('recent: 重命名同步标题',
+  rc.renameRecent(rrEntries, { LocalImage: ['C:/a.tif'] }, 'new').map((e) => e.title),
+  ['new', 'other']);
+eq('recent: 重命名未命中不改变',
+  rc.renameRecent(rrEntries, { LocalImage: ['C:/x.tif'] }, 'n'), rrEntries);
+eq('recent: 重命名标题截断',
+  rc.renameRecent(rrEntries, { LocalImage: ['C:/a.tif'] }, 'x'.repeat(80))[0].title.length, 60);
+
 eq('recent: 跳过损坏记录', rc.loadRecent(new MemoryStorage({
   [rc.RECENT_STORAGE_KEY]: JSON.stringify({
     version: 1,
