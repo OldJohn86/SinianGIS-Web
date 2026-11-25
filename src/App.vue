@@ -287,7 +287,7 @@ function importSharedProject(attempt = 0): void {
       return r.text();
     })
     .then((text) => {
-      const project = importProjectFromText(text, fileNameFromUrl(sharedUrl));
+      const project = importProjectChecked(text, fileNameFromUrl(sharedUrl));
       (project.raw as { SourceUrl?: string }).SourceUrl = sharedUrl;
       persistProjects();
       console.info(`[SinianGIS-Web] 已从分享链接加载 ${sharedUrl}`);
@@ -866,6 +866,16 @@ function cancelClose(): void {
   closeDialogKey.value = null;
 }
 
+/** 导入工程；有校验提示时告知用户，避免静默丢弃数据 */
+function importProjectChecked(text: string, fileName: string): NormalizedProject {
+  const project = importProjectFromText(text, fileName);
+  if (project.warnings.length > 0) {
+    console.warn(`[SinianGIS-Web] 工程「${project.title}」导入提示：`, project.warnings);
+    alert(`工程已打开，但有以下提示：\n\n${project.warnings.slice(0, 8).join('\n')}`);
+  }
+  return project;
+}
+
 /** 从「最近工程」下拉重新打开 */
 function openRecent(index: number): void {
   const entry = recentProjects.value[index];
@@ -879,7 +889,7 @@ function openRecent(index: number): void {
     return;
   }
   try {
-    const project = importProjectFromText(JSON.stringify(entry.raw), `${entry.title}.sj`);
+    const project = importProjectChecked(JSON.stringify(entry.raw), `${entry.title}.sj`);
     renameProject(project.key, entry.title);
   } catch (e) {
     alert(`打开最近工程失败：${(e as Error).message}`);
@@ -906,7 +916,7 @@ function openSj() {
     if (!file) return;
     try {
       const text = await file.text();
-      const project = importProjectFromText(text, file.name);
+      const project = importProjectChecked(text, file.name);
       console.info(`[SinianGIS-Web] 已导入 ${project.title}，图层 ${project.layers.length} 个`);
     } catch (e) {
       alert(`打开工程失败：${(e as Error).message}`);
@@ -1064,7 +1074,7 @@ async function onDropSj(e: DragEvent): Promise<void> {
     return;
   }
   try {
-    const project = importProjectFromText(await file.text(), file.name);
+    const project = importProjectChecked(await file.text(), file.name);
     console.info(`[SinianGIS-Web] 已导入 ${project.title}，图层 ${project.layers.length} 个`);
   } catch (err) {
     alert(`打开工程失败：${(err as Error).message}`);

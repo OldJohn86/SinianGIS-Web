@@ -117,6 +117,23 @@ eq('normalize: 图层数', proj.layers.length, 4);
 eq('normalize: 图层顺序', proj.layers.map((l) => l.kind), ['image', 'terrain', 'oblique', 'vector']);
 eq('normalize: 过滤无效视点', proj.viewPoints.map((v) => v.name), ['ok']);
 throws('normalize: 拒绝数组根节点', () => sj.normalizeProject([], 'k', 'T'));
+eq('normalize: 合法工程无警告',
+  sj.normalizeProject({ LocalImage: ['C:/d/a.tif'] }, 'ok', 'OK').warnings, []);
+
+const warnedProject = sj.normalizeProject({
+  LocalImage: ['C:/d/a.tif', 'C:/d/a.tif', 123],
+  LocalVector: 'not-array',
+  ViewPoints: [
+    { name: 'bad' },
+    { name: 'ok', vp: { focalPointX: 1, focalPointY: 2, focalPointZ: 0, heading: 0, pitch: -90, range: 1000 } },
+  ],
+}, 'warn', 'W');
+eq('normalize: 重复路径去重', warnedProject.layers.length, 1);
+eq('normalize: 警告数量', warnedProject.warnings.length, 4);
+eq('normalize: 警告内容',
+  warnedProject.warnings.some((w) => w.includes('重复路径'))
+    && warnedProject.warnings.some((w) => w.includes('不是数组')), true);
+eq('normalize: 有效视点仍保留', warnedProject.viewPoints.map((v) => v.name), ['ok']);
 
 // ---------- localData.ts ----------
 eq('classify: geojson 可用', ld.classify('a.geojson').ok, true);

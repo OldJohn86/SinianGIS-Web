@@ -61,7 +61,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | 功能 | 状态 | 说明 |
 |---|---|---|
 | 三维地球 + 在线影像 | ✅ | ArcGIS World Imagery |
-| 打开 `.sj` 工程 | ✅ | 解析 SinianGIS 的工程 JSON |
+| 打开 `.sj` 工程 | ✅ | 解析 SinianGIS 的工程 JSON；无效条目/重复路径/无效视点会提示，重复路径自动去重 |
 | 分享链接 | ✅ | `?sj=<url>` 直接打开在线工程（http/https，需 CORS；同一链接不重复导入） |
 | 多工程标签页 | ✅ | 切换 / 关闭；双击标题内联重命名（Esc 取消，同步最近列表） |
 | 关闭确认 | ✅ | 关闭工程前弹窗确认，可勾选「不再提示」；工程仍保留在最近列表 |
@@ -80,7 +80,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML/KMZ、DXF 与 GeoTIFF（见下方能力边界） |
 | 测量工具 | ✅ | 距离与面积（面积含周长）：左键布点、右键清空；单位可切 m/km、m²/km²/亩/公顷；工具栏与球面标签同步；支持贴地（需高程地形）；可导出 GeoJSON |
-| 单元测试 | ✅ | `npm test`（226 项，覆盖 .sj 解析、本地匹配、Shapefile/KML/KMZ/DXF 解析、IMG 提示、视点换算、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离/面积/周长/单位、测量 GeoJSON、标题校验、图层 id） |
+| 单元测试 | ✅ | `npm test`（231 项，覆盖 .sj 解析与校验提示、本地匹配、Shapefile/KML/KMZ/DXF 解析、IMG 提示、视点换算、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒、底图、样式/标注/透明度、搜索过滤、分享链接、距离/面积/周长/单位、测量 GeoJSON、标题校验、图层 id） |
 
 ### 本地数据能力边界
 

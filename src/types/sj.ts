@@ -57,6 +57,8 @@ export interface NormalizedProject {
   viewPoints: SjViewPoint[];
   /** 原始 JSON，便于回写 */
   raw: SjProject;
+  /** 导入时发现的问题（无效条目、重复路径等），用于提示用户 */
+  warnings: string[];
 }
 
 /** 取路径最后一段并去掉扩展名，对齐 SinianGIS 的 PathRef::DirOrPathGetName */
@@ -90,28 +92,52 @@ export function normalizeProject(raw: unknown, key: string, title: string): Norm
   }
   const sj = raw as SjProject;
   const layers: ProjectLayer[] = [];
+  const warnings: string[] = [];
+  const seenPaths = new Set<string>();
 
-  const pushAll = (list: unknown, kind: LayerKind) => {
-    if (!Array.isArray(list)) return;
-    for (const item of list) {
-      if (typeof item === 'string' && item.length > 0) {
-        layers.push({ path: item, kind, name: baseName(item) });
-      }
+  const pushAll = (list: unknown, kind: LayerKind, field: string) => {
+    if (list === undefined) return;
+    if (!Array.isArray(list)) {
+      warnings.push(`${field} 不是数组，已忽略`);
+      return;
     }
+    let invalid = 0;
+    let duplicates = 0;
+    for (const item of list) {
+      if (typeof item !== 'string' || item.length === 0) {
+        invalid++;
+        continue;
+      }
+      if (seenPaths.has(item)) {
+        duplicates++;
+        continue;
+      }
+      seenPaths.add(item);
+      layers.push({ path: item, kind, name: baseName(item) });
+    }
+    if (invalid > 0) warnings.push(`${field} 有 ${invalid} 个无效条目（应为非空字符串）`);
+    if (duplicates > 0) warnings.push(`${field} 有 ${duplicates} 个重复路径已忽略`);
   };
 
-  pushAll(sj.LocalImage, 'image');
-  pushAll(sj.LocalTerrain, 'terrain');
-  pushAll(sj.ObliquePhotography, 'oblique');
-  pushAll(sj.LocalVector, 'vector');
+  pushAll(sj.LocalImage, 'image', 'LocalImage');
+  pushAll(sj.LocalTerrain, 'terrain', 'LocalTerrain');
+  pushAll(sj.ObliquePhotography, 'oblique', 'ObliquePhotography');
+  pushAll(sj.LocalVector, 'vector', 'LocalVector');
 
-  const viewPoints: SjViewPoint[] = Array.isArray(sj.ViewPoints)
-    ? sj.ViewPoints.filter(
+  let viewPoints: SjViewPoint[] = [];
+  if (sj.ViewPoints !== undefined) {
+    if (!Array.isArray(sj.ViewPoints)) {
+      warnings.push('ViewPoints 不是数组，已忽略');
+    } else {
+      viewPoints = sj.ViewPoints.filter(
         (v): v is SjViewPoint =>
           !!v && typeof v === 'object' && typeof (v as SjViewPoint).name === 'string' &&
           !!(v as SjViewPoint).vp && typeof (v as SjViewPoint).vp.focalPointX === 'number',
-      )
-    : [];
+      );
+      const invalid = sj.ViewPoints.length - viewPoints.length;
+      if (invalid > 0) warnings.push(`ViewPoints 有 ${invalid} 个无效条目已忽略`);
+    }
+  }
 
-  return { key, title, layers, viewPoints, raw: sj };
+  return { key, title, layers, viewPoints, raw: sj, warnings };
 }
