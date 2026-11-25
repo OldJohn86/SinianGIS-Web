@@ -33,6 +33,26 @@
       <option value="distance">距离</option>
       <option value="area">面积</option>
     </select>
+    <select
+      class="measure-unit"
+      :disabled="!measuring"
+      :value="measureUnit"
+      title="测量单位"
+      @change="onMeasureUnit"
+    >
+      <template v-if="measureMode === 'area'">
+        <option value="auto">自动</option>
+        <option value="m2">平方米</option>
+        <option value="km2">平方千米</option>
+        <option value="mu">亩</option>
+        <option value="ha">公顷</option>
+      </template>
+      <template v-else>
+        <option value="auto">自动</option>
+        <option value="m">米</option>
+        <option value="km">千米</option>
+      </template>
+    </select>
     <label
       class="ground-toggle"
       :class="{ disabled: measureGroundDisabled }"
@@ -96,13 +116,14 @@
 <script setup lang="ts">
 import { nextTick } from 'vue';
 import { BASEMAPS, type BasemapId } from '../core/basemaps';
-import type { MeasureMode } from '../core/measure';
+import type { MeasureMode, MeasureUnit } from '../core/measure';
 
 const props = defineProps<{
   projectCount: number;
   measuring: boolean;
   measureSummary: string;
   measureMode: MeasureMode;
+  measureUnit: MeasureUnit;
   measureGround: boolean;
   measureGroundDisabled: boolean;
   basemap: BasemapId;
@@ -123,6 +144,7 @@ const emit = defineEmits<{
   'toggle-measure': [];
   'measure-clear': [];
   'measure-mode': [mode: MeasureMode];
+  'measure-unit': [unit: MeasureUnit];
   'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];
@@ -148,6 +170,10 @@ function onMeasureGround(e: Event): void {
 
 function onMeasureMode(e: Event): void {
   emit('measure-mode', (e.target as HTMLSelectElement).value as MeasureMode);
+}
+
+function onMeasureUnit(e: Event): void {
+  emit('measure-unit', (e.target as HTMLSelectElement).value as MeasureUnit);
 }
 
 function onRecent(e: Event): void {
@@ -195,7 +221,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-size: 11.5px;
 }
 .recent:disabled { opacity: 0.45; cursor: default; }
-.measure-mode {
+.measure-mode,
+.measure-unit {
   height: 22px;
   background: #2a2b2f;
   color: #d0d3d8;
@@ -203,6 +230,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   border-radius: 3px;
   font-size: 11.5px;
 }
-.measure-mode:disabled { opacity: 0.45; cursor: default; }
+.measure-mode:disabled,
+.measure-unit:disabled { opacity: 0.45; cursor: default; }
 .token-btn { font-size: 11px; padding: 2px 6px; }
 </style>

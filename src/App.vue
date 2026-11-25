@@ -13,7 +13,9 @@
       :measuring="measuring"
       :measure-summary="measureSummary"
       :measure-mode="measureMode"
+      :measure-unit="measureUnit"
       @measure-mode="setMeasureMode"
+      @measure-unit="setMeasureUnit"
       :measure-ground="measureGround"
       :measure-ground-disabled="!measuring || !terrainAvailable"
       @measure-ground="toggleMeasureGround"
@@ -165,7 +167,11 @@ import {
 function afterNextFrame(fn: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(fn));
 }
-import { MeasureController, type MeasureMode } from './core/measure';
+import {
+  MeasureController,
+  type MeasureMode,
+  type MeasureUnit,
+} from './core/measure';
 import { disableCesiumIon } from './core/cesiumIon';
 import type { NormalizedProject } from './types/sj';
 
@@ -184,6 +190,8 @@ const measuring = ref(false);
 const measureSummary = ref('');
 /** 测量类型：距离 / 面积 */
 const measureMode = ref<MeasureMode>('distance');
+/** 测量显示单位 */
+const measureUnit = ref<MeasureUnit>('auto');
 /** 测量线是否贴地 */
 const measureGround = ref(false);
 /** 是否存在非椭球地形（没有地形时贴地测量会触发 Cesium DeveloperError） */
@@ -918,11 +926,19 @@ function clearMeasure() {
   measureSummary.value = '';
 }
 
-/** 切换距离/面积测量（会清空当前测量结果） */
+/** 切换距离/面积测量（会清空当前测量结果并重置单位） */
 function setMeasureMode(mode: MeasureMode): void {
   measure.setMode(mode);
   measureMode.value = mode;
+  measureUnit.value = 'auto';
   measureSummary.value = '';
+}
+
+/** 切换测量显示单位（已有结果立即刷新） */
+function setMeasureUnit(unit: MeasureUnit): void {
+  measure.setUnit(unit);
+  measureUnit.value = unit;
+  measureSummary.value = measure.summary();
 }
 
 /** 测量线贴地开关（已有测量线立即生效；需要地形图层） */

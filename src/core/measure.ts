@@ -84,12 +84,45 @@ export function measureArea(points: LonLatAlt[]): number {
   return Math.abs(total);
 }
 
-/** 面积格式化：>= 1 km² 用 km²，否则用 m² */
-export function formatArea(m2: number): string {
+/** 面积单位：auto=m²/km² 自动，m2、km2、亩、公顷 */
+export type AreaUnit = 'auto' | 'm2' | 'km2' | 'mu' | 'ha';
+/** 距离单位：auto=m/km 自动，米、千米 */
+export type DistanceUnit = 'auto' | 'm' | 'km';
+export type MeasureUnit = DistanceUnit | AreaUnit;
+
+/** 多边形周长（米）：首尾闭合后按大圆距离累加 */
+export function measurePerimeter(points: LonLatAlt[]): number {
+  if (points.length < 3) return 0;
+  const closed: LonLatAlt[] = [...points, points[0]];
+  return measureDistance(closed);
+}
+
+/** 距离格式化（不含“距离”前缀） */
+export function formatDistance(meters: number, unit: DistanceUnit = 'auto'): string {
+  if (!isFinite(meters) || meters < 0) return '';
+  switch (unit) {
+    case 'm': return `${meters.toFixed(1)} m`;
+    case 'km': return `${(meters / 1000).toFixed(3)} km`;
+    default:
+      return meters >= 1000
+        ? `${(meters / 1000).toFixed(3)} km`
+        : `${meters.toFixed(1)} m`;
+  }
+}
+
+/** 面积格式化（含“面积”前缀）；1 亩 = 2000/3 m² */
+export function formatArea(m2: number, unit: AreaUnit = 'auto'): string {
   if (!isFinite(m2) || m2 <= 0) return '';
-  return m2 >= 1e6
-    ? `面积 ${(m2 / 1e6).toFixed(3)} km²`
-    : `面积 ${m2.toFixed(1)} m²`;
+  switch (unit) {
+    case 'm2': return `面积 ${m2.toFixed(1)} m²`;
+    case 'km2': return `面积 ${(m2 / 1e6).toFixed(3)} km²`;
+    case 'mu': return `面积 ${(m2 * 0.0015).toFixed(2)} 亩`;
+    case 'ha': return `面积 ${(m2 / 1e4).toFixed(3)} 公顷`;
+    default:
+      return m2 >= 1e6
+        ? `面积 ${(m2 / 1e6).toFixed(3)} km²`
+        : `面积 ${m2.toFixed(1)} m²`;
+  }
 }
 
 export type MeasureMode = 'distance' | 'area';
@@ -108,6 +141,8 @@ export class MeasureController {
   private ground = false;
   /** 距离 / 面积 */
   private mode: MeasureMode = 'distance';
+  /** 显示单位 */
+  private unit: MeasureUnit = 'auto';
 
   /** 距离变化时回调，用于更新工具栏文字 */
   onChange: ((summary: string) => void) | null = null;
@@ -138,11 +173,24 @@ export class MeasureController {
     return this.mode;
   }
 
-  /** 切换距离/面积；会清空当前测量结果 */
+  /** 切换距离/面积；会清空当前测量结果并重置单位 */
   setMode(mode: MeasureMode): void {
     if (this.mode === mode) return;
     this.clear();
     this.mode = mode;
+    this.unit = 'auto';
+  }
+
+  /** 当前显示单位 */
+  get measureUnit(): MeasureUnit {
+    return this.unit;
+  }
+
+  /** 切换显示单位；已有测量结果会立即刷新 */
+  setUnit(unit: MeasureUnit): void {
+    this.unit = unit;
+    this.updateLabel();
+    this.onChange?.(this.summary());
   }
 
   /** 切换贴地；已有测量线立即生效，之后新建的也用该设置 */
@@ -333,12 +381,14 @@ export class MeasureController {
   summary(): string {
     if (this.mode === 'area') {
       if (this.points.length < 3) return '';
-      return formatArea(measureArea(this.points));
+      const areaText = formatArea(measureArea(this.points), this.unit as AreaUnit);
+      if (!areaText) return '';
+      const perimeter = measurePerimeter(this.points);
+      return `${areaText} · 周长 ${formatDistance(perimeter, 'auto')}`;
     }
     if (this.points.length < 2) return '';
-    const d = this.distanceMeters();
-    if (!isFinite(d)) return '';
-    return d >= 1000 ? `距离 ${(d / 1000).toFixed(3)} km` : `距离 ${d.toFixed(1)} m`;
+    const text = formatDistance(this.distanceMeters(), this.unit as DistanceUnit);
+    return text ? `距离 ${text}` : '';
   }
 
   clear(): void {

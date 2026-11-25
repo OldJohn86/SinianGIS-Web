@@ -560,6 +560,18 @@ eq('formatArea: km²', ms.formatArea(12364000), '面积 12.364 km²');
 eq('formatArea: m²', ms.formatArea(500), '面积 500.0 m²');
 eq('formatArea: 非正', [ms.formatArea(0), ms.formatArea(NaN)], ['', '']);
 
+eq('measurePerimeter: 1° 方形 ≈ 444.76 km',
+  +(ms.measurePerimeter(square1deg) / 1000).toFixed(2), 444.76);
+eq('measurePerimeter: 点数不足', ms.measurePerimeter([[0, 0, 0], [1, 0, 0]]), 0);
+eq('formatDistance: 自动 m', ms.formatDistance(500), '500.0 m');
+eq('formatDistance: 自动 km', ms.formatDistance(1500), '1.500 km');
+eq('formatDistance: 指定米', ms.formatDistance(1500, 'm'), '1500.0 m');
+eq('formatDistance: 指定千米', ms.formatDistance(1500, 'km'), '1.500 km');
+eq('formatArea: 指定 m²', ms.formatArea(12364000, 'm2'), '面积 12364000.0 m²');
+eq('formatArea: 指定 km²', ms.formatArea(12364000, 'km2'), '面积 12.364 km²');
+eq('formatArea: 亩', ms.formatArea(12364000, 'mu'), '面积 18546.00 亩');
+eq('formatArea: 公顷', ms.formatArea(12364000, 'ha'), '面积 1236.400 公顷');
+
 // ---------- filter.ts ----------
 eq('matchesQuery: 空查询', flt.matchesQuery('任意', ''), true);
 eq('matchesQuery: 大小写不敏感', flt.matchesQuery('Forest', 'for'), true);
