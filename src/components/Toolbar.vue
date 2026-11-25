@@ -28,6 +28,11 @@
       title="导出当前测量结果为 GeoJSON"
       @click="$emit('measure-export')"
     >导出</button>
+    <button
+      :disabled="!measureExportable"
+      title="导出坐标表 CSV"
+      @click="$emit('measure-export-csv')"
+    >CSV</button>
     <select
       class="measure-mode"
       :disabled="!measuring"
@@ -152,6 +157,7 @@ const emit = defineEmits<{
   'measure-mode': [mode: MeasureMode];
   'measure-unit': [unit: MeasureUnit];
   'measure-export': [];
+  'measure-export-csv': [];
   'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];

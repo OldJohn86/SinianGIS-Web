@@ -608,6 +608,19 @@ eq('measurementGeoJson: 面积/周长属性', [
 eq('measurementGeoJson: 点数不足',
   ms.measurementGeoJson([[0, 0, 0], [1, 0, 0]], 'area'), null);
 
+const csvDist = ms.measurementCsv([[0, 0, 0], [1, 0, 0]], 'distance', '距离 111.195 km');
+const csvLines = csvDist.split('\n');
+eq('measurementCsv: 表头', csvLines[0], '序号,经度,纬度,高程(m)');
+eq('measurementCsv: 首行', csvLines[1], '1,0.000000,0.000000,0.000');
+eq('measurementCsv: 第二行', csvLines[2], '2,1.000000,0.000000,0.000');
+eq('measurementCsv: 结果行', csvDist.includes('结果,距离 111.195 km'), true);
+eq('measurementCsv: 距离(米)', csvDist.includes('距离(米),111195.08'), true);
+const csvArea = ms.measurementCsv(square1deg, 'area');
+eq('measurementCsv: 面积与周长',
+  csvArea.includes('面积(平方米),') && csvArea.includes('周长(米),'), true);
+eq('measurementCsv: 点数不足',
+  ms.measurementCsv([[0, 0, 0], [1, 0, 0]], 'area'), null);
+
 // ---------- filter.ts ----------
 eq('matchesQuery: 空查询', flt.matchesQuery('任意', ''), true);
 eq('matchesQuery: 大小写不敏感', flt.matchesQuery('Forest', 'for'), true);

@@ -18,6 +18,7 @@
       @measure-mode="setMeasureMode"
       @measure-unit="setMeasureUnit"
       @measure-export="exportMeasurement"
+      @measure-export-csv="exportMeasurementCsv"
       :measure-ground="measureGround"
       :measure-ground-disabled="!measuring || !terrainAvailable"
       @measure-ground="toggleMeasureGround"
@@ -954,6 +955,24 @@ function exportMeasurement(): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = `measure-${measureMode.value}.geojson`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** 导出当前测量结果为 CSV 坐标表 */
+function exportMeasurementCsv(): void {
+  const csv = measure.toCsv();
+  if (!csv) {
+    alert('还没有可导出的测量结果');
+    return;
+  }
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `measure-${measureMode.value}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

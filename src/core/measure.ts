@@ -127,6 +127,35 @@ export function formatArea(m2: number, unit: AreaUnit = 'auto'): string {
 
 export type MeasureMode = 'distance' | 'area';
 
+/** 导出坐标表 CSV（包含每个点与结果元数据） */
+export function measurementCsv(
+  points: LonLatAlt[],
+  mode: MeasureMode,
+  summary?: string,
+): string | null {
+  const minPoints = mode === 'area' ? 3 : 2;
+  if (points.length < minPoints) return null;
+
+  const lines = ['序号,经度,纬度,高程(m)'];
+  points.forEach((p, i) => {
+    const height = Math.abs(p[2]) < 0.05 ? 0 : p[2];
+    lines.push(
+      `${i + 1},${p[0].toFixed(6)},${p[1].toFixed(6)},${height.toFixed(3)}`,
+    );
+  });
+  lines.push('');
+  lines.push('项目,值');
+  lines.push(`类型,${mode === 'area' ? '面积' : '距离'}`);
+  if (summary) lines.push(`结果,${summary.replace(/,/g, '，')}`);
+  if (mode === 'distance') {
+    lines.push(`距离(米),${measureDistance(points).toFixed(2)}`);
+  } else {
+    lines.push(`面积(平方米),${measureArea(points).toFixed(2)}`);
+    lines.push(`周长(米),${measurePerimeter(points).toFixed(2)}`);
+  }
+  return lines.join('\n');
+}
+
 /**
  * 把测量结果导出为 GeoJSON。
  *
@@ -426,6 +455,11 @@ export class MeasureController {
   /** 导出为 GeoJSON（距离为 LineString，面积为 Polygon） */
   toGeoJson(): Record<string, unknown> | null {
     return measurementGeoJson(this.points, this.mode, this.summary());
+  }
+
+  /** 导出坐标表 CSV */
+  toCsv(): string | null {
+    return measurementCsv(this.points, this.mode, this.summary());
   }
 
   summary(): string {
