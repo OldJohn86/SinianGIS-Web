@@ -572,6 +572,25 @@ eq('formatArea: 指定 km²', ms.formatArea(12364000, 'km2'), '面积 12.364 km�
 eq('formatArea: 亩', ms.formatArea(12364000, 'mu'), '面积 18546.00 亩');
 eq('formatArea: 公顷', ms.formatArea(12364000, 'ha'), '面积 1236.400 公顷');
 
+const distGeo = ms.measurementGeoJson([[0, 0, 0], [1, 0, 0]], 'distance', '距离 111.195 km');
+eq('measurementGeoJson: 距离为 LineString', distGeo.features[0].geometry.type, 'LineString');
+eq('measurementGeoJson: 距离属性',
+  Math.round(distGeo.features[0].properties.distanceMeters), 111195);
+eq('measurementGeoJson: 点数', distGeo.features[0].properties.pointCount, 2);
+eq('measurementGeoJson: 摘要', distGeo.features[0].properties.summary, '距离 111.195 km');
+eq('measurementGeoJson: 距离不含面积属性',
+  'areaSquareMeters' in distGeo.features[0].properties, false);
+
+const areaGeo = ms.measurementGeoJson(square1deg, 'area');
+eq('measurementGeoJson: 面积为 Polygon', areaGeo.features[0].geometry.type, 'Polygon');
+eq('measurementGeoJson: 自动闭合', areaGeo.features[0].geometry.coordinates[0].length, 5);
+eq('measurementGeoJson: 面积/周长属性', [
+  Math.round(areaGeo.features[0].properties.areaSquareMeters / 1e6),
+  Math.round(areaGeo.features[0].properties.perimeterMeters / 1000),
+], [12364, 445]);
+eq('measurementGeoJson: 点数不足',
+  ms.measurementGeoJson([[0, 0, 0], [1, 0, 0]], 'area'), null);
+
 // ---------- filter.ts ----------
 eq('matchesQuery: 空查询', flt.matchesQuery('任意', ''), true);
 eq('matchesQuery: 大小写不敏感', flt.matchesQuery('Forest', 'for'), true);

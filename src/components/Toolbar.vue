@@ -23,6 +23,11 @@
       @click="$emit('toggle-measure')"
     >{{ measuring ? '测量中' : '测量' }}</button>
     <button :disabled="!measuring" @click="$emit('measure-clear')">清空</button>
+    <button
+      :disabled="!measureExportable"
+      title="导出当前测量结果为 GeoJSON"
+      @click="$emit('measure-export')"
+    >导出</button>
     <select
       class="measure-mode"
       :disabled="!measuring"
@@ -124,6 +129,7 @@ const props = defineProps<{
   measureSummary: string;
   measureMode: MeasureMode;
   measureUnit: MeasureUnit;
+  measureExportable: boolean;
   measureGround: boolean;
   measureGroundDisabled: boolean;
   basemap: BasemapId;
@@ -145,6 +151,7 @@ const emit = defineEmits<{
   'measure-clear': [];
   'measure-mode': [mode: MeasureMode];
   'measure-unit': [unit: MeasureUnit];
+  'measure-export': [];
   'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];

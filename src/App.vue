@@ -14,8 +14,10 @@
       :measure-summary="measureSummary"
       :measure-mode="measureMode"
       :measure-unit="measureUnit"
+      :measure-exportable="measureHasResult"
       @measure-mode="setMeasureMode"
       @measure-unit="setMeasureUnit"
+      @measure-export="exportMeasurement"
       :measure-ground="measureGround"
       :measure-ground-disabled="!measuring || !terrainAvailable"
       @measure-ground="toggleMeasureGround"
@@ -188,6 +190,8 @@ const objm = new ESObjectsManager(ESCesiumViewer);
 const measure = new MeasureController(objm);
 const measuring = ref(false);
 const measureSummary = ref('');
+/** 是否有可导出的测量结果 */
+const measureHasResult = computed(() => measureSummary.value !== '');
 /** 测量类型：距离 / 面积 */
 const measureMode = ref<MeasureMode>('distance');
 /** 测量显示单位 */
@@ -924,6 +928,26 @@ function toggleMeasure() {
 function clearMeasure() {
   measure.clear();
   measureSummary.value = '';
+}
+
+/** 导出当前测量结果为 GeoJSON */
+function exportMeasurement(): void {
+  const geo = measure.toGeoJson();
+  if (!geo) {
+    alert('还没有可导出的测量结果');
+    return;
+  }
+  const blob = new Blob([JSON.stringify(geo, null, 2)], {
+    type: 'application/geo+json',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `measure-${measureMode.value}.geojson`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** 切换距离/面积测量（会清空当前测量结果并重置单位） */

@@ -127,6 +127,46 @@ export function formatArea(m2: number, unit: AreaUnit = 'auto'): string {
 
 export type MeasureMode = 'distance' | 'area';
 
+/**
+ * 把测量结果导出为 GeoJSON。
+ *
+ * 距离 -> LineString；面积 -> Polygon（自动闭合）。
+ * properties 里带距离/面积/周长（米/平方米）与显示文本，便于 GIS 使用。
+ */
+export function measurementGeoJson(
+  points: LonLatAlt[],
+  mode: MeasureMode,
+  summary?: string,
+): Record<string, unknown> | null {
+  const minPoints = mode === 'area' ? 3 : 2;
+  if (points.length < minPoints) return null;
+
+  const coords = points.map((p) => [p[0], p[1], p[2]]);
+  const geometry = mode === 'area'
+    ? {
+      type: 'Polygon',
+      coordinates: [[...coords, coords[0]]],
+    }
+    : { type: 'LineString', coordinates: coords };
+
+  const properties: Record<string, unknown> = {
+    mode,
+    pointCount: points.length,
+    distanceMeters: mode === 'distance' ? measureDistance(points) : undefined,
+    areaSquareMeters: mode === 'area' ? measureArea(points) : undefined,
+    perimeterMeters: mode === 'area' ? measurePerimeter(points) : undefined,
+  };
+  if (summary) properties.summary = summary;
+  for (const key of Object.keys(properties)) {
+    if (properties[key] === undefined) delete properties[key];
+  }
+
+  return {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', properties, geometry }],
+  };
+}
+
 export class MeasureController {
   private objm: ESObjectsManager;
   private enabled = false;
@@ -376,6 +416,16 @@ export class MeasureController {
   /** 当前面积（平方米），供调试/测试读取 */
   get area(): number {
     return this.points.length < 3 ? 0 : measureArea(this.points);
+  }
+
+  /** 是否有可导出的测量结果 */
+  get hasResult(): boolean {
+    return this.summary() !== '';
+  }
+
+  /** 导出为 GeoJSON（距离为 LineString，面积为 Polygon） */
+  toGeoJson(): Record<string, unknown> | null {
+    return measurementGeoJson(this.points, this.mode, this.summary());
   }
 
   summary(): string {
