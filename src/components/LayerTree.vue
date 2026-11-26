@@ -63,13 +63,22 @@
         <ul>
           <li
             v-for="vp in filteredViewPoints"
-            :key="vp.name"
+            :key="originalIndex(vp)"
             :title="`点击跳转到该视点\n${JSON.stringify(vp.vp)}`"
             class="clickable"
             @click="$emit('viewpoint', vp.name)"
           >
             <span class="dot vp"></span><span class="name">{{ vp.name }}</span>
-            <span class="hint">跳转</span>
+            <span
+              class="vp-action"
+              title="重命名视点"
+              @click.stop="$emit('rename-viewpoint', originalIndex(vp))"
+            >改名</span>
+            <span
+              class="vp-delete"
+              title="删除视点"
+              @click.stop="$emit('delete-viewpoint', originalIndex(vp))"
+            >×</span>
           </li>
         </ul>
       </div>
@@ -101,6 +110,8 @@ const emit = defineEmits<{
   'toggle-layer': [path: string, visible: boolean];
   locate: [path: string];
   'select-layer': [path: string];
+  'rename-viewpoint': [index: number];
+  'delete-viewpoint': [index: number];
 }>();
 
 const collapsed = reactive<Record<string, boolean>>({});
@@ -140,6 +151,11 @@ const filteredViewPoints = computed(() =>
 const hasMatches = computed(() =>
   groups.value.some((g) => g.layers.length > 0) || filteredViewPoints.value.length > 0,
 );
+
+/** 搜索过滤后仍能拿到视点在工程原始数组中的下标 */
+function originalIndex(vp: NormalizedProject['viewPoints'][number]): number {
+  return props.project ? props.project.viewPoints.indexOf(vp) : -1;
+}
 
 function isUnreachable(path: string): boolean {
   return props.unreachable.some((l) => l.path === path);
@@ -277,6 +293,21 @@ li.selected {
 .clickable { cursor: pointer; }
 .clickable:hover .hint { opacity: 1; }
 .hint { margin-left: auto; font-size: 10.5px; color: #7fb4e8; opacity: 0.6; }
+.vp-action {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #7fb4e8;
+  opacity: 0.65;
+  cursor: pointer;
+}
+.vp-action:hover { opacity: 1; }
+.vp-delete {
+  font-size: 14px;
+  line-height: 1;
+  color: #8a9099;
+  cursor: pointer;
+}
+.vp-delete:hover { color: #ff6b6b; }
 
 .notice {
   margin: 8px 10px;

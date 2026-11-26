@@ -135,6 +135,18 @@ eq('normalize: 警告内容',
     && warnedProject.warnings.some((w) => w.includes('不是数组')), true);
 eq('normalize: 有效视点仍保留', warnedProject.viewPoints.map((v) => v.name), ['ok']);
 
+const vpSource = {
+  name: 'v',
+  vp: { focalPointX: 120, focalPointY: 30, focalPointZ: 0, heading: 0, pitch: -90, range: 1000 },
+};
+const vpRaw = {};
+sj.writeViewPoints(vpRaw, [vpSource]);
+eq('writeViewPoints: 写入名称', vpRaw.ViewPoints[0].name, 'v');
+eq('writeViewPoints: vp 深拷贝', vpRaw.ViewPoints[0].vp !== vpSource.vp, true);
+eq('writeViewPoints: 字段值', vpRaw.ViewPoints[0].vp.focalPointX, 120);
+sj.writeViewPoints(vpRaw, []);
+eq('writeViewPoints: 清空写空数组', vpRaw.ViewPoints, []);
+
 // ---------- localData.ts ----------
 eq('classify: geojson 可用', ld.classify('a.geojson').ok, true);
 eq('classify: tif 支持（geotiff.js 解析）', ld.classify('a.tif').ok, true);

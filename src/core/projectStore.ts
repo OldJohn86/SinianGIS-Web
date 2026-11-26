@@ -117,6 +117,7 @@ export function serializeProject(project: NormalizedProject): string {
   raw.LocalTerrain = byKind('terrain');
   raw.ObliquePhotography = byKind('oblique');
   raw.LocalVector = byKind('vector');
-  if (project.viewPoints.length > 0) raw.ViewPoints = project.viewPoints;
+  // 始终写回（包括空数组），确保删除视点后导出文件同步
+  raw.ViewPoints = project.viewPoints;
   return JSON.stringify(raw, null, 2);
 }

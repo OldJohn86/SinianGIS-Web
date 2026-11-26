@@ -54,6 +54,8 @@
         @toggle-layer="toggleLayer"
         @locate="locateLayer"
         @select-layer="selectLayer"
+        @rename-viewpoint="renameViewPoint"
+        @delete-viewpoint="deleteViewPoint"
       >
         <StylePanel
           v-if="selectedStyle && selectedPath"
@@ -177,7 +179,11 @@ import {
   type MeasureUnit,
 } from './core/measure';
 import { disableCesiumIon } from './core/cesiumIon';
-import type { NormalizedProject } from './types/sj';
+import {
+  sanitizeTitle,
+  writeViewPoints,
+  type NormalizedProject,
+} from './types/sj';
 
 const viewportRef = ref<HTMLDivElement>();
 const showTree = ref(true);
@@ -1099,8 +1105,34 @@ function saveViewPoint(): void {
   }
 
   project.viewPoints.push(vp);
-  triggerRef(current);
+  syncViewPoints(project);
   console.info(`[SinianGIS-Web] 已保存视点「${name}」:`, vp.vp);
+}
+
+/** 视点列表变更后写回 raw 并持久化（否则刷新/导出会丢失） */
+function syncViewPoints(project: NormalizedProject): void {
+  writeViewPoints(project.raw, project.viewPoints);
+  persistProjects();
+  if (current.value?.key === project.key) triggerRef(current);
+}
+
+/** 重命名视点 */
+function renameViewPoint(index: number): void {
+  const project = current.value;
+  const vp = project?.viewPoints[index];
+  if (!project || !vp) return;
+  const name = sanitizeTitle(prompt('视点名称', vp.name) ?? '');
+  if (!name) return;
+  vp.name = name;
+  syncViewPoints(project);
+}
+
+/** 删除视点 */
+function deleteViewPoint(index: number): void {
+  const project = current.value;
+  if (!project || index < 0 || index >= project.viewPoints.length) return;
+  project.viewPoints.splice(index, 1);
+  syncViewPoints(project);
 }
 
 /** 把 .sj 文件直接拖进窗口打开 */

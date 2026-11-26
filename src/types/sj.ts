@@ -77,6 +77,20 @@ export function sanitizeTitle(input: unknown): string | null {
   return title.slice(0, 60);
 }
 
+/**
+ * 把视点列表写回 .sj 原始 JSON。
+ *
+ * 空列表也写 `ViewPoints: []`，这样删除视点后导出/持久化才同步；
+ * 只写 name/vp 标准字段，避免把视图层内部属性带进工程文件。
+ */
+export function writeViewPoints(raw: unknown, viewPoints: SjViewPoint[]): void {
+  if (!raw || typeof raw !== 'object') return;
+  (raw as SjProject).ViewPoints = viewPoints.map((vp) => ({
+    name: vp.name,
+    vp: { ...vp.vp },
+  }));
+}
+
 /** 按扩展名推断图层种类（用于防御性校验） */
 export function inferKind(path: string): LayerKind | null {
   const ext = path.substring(path.lastIndexOf('.')).toLowerCase();
