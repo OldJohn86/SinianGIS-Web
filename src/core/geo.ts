@@ -39,6 +39,26 @@ export function expandBBox(bbox: GeoBBox, minSpanDeg = 0.02): GeoBBox {
   ];
 }
 
+/** 合并多个经纬度包围盒；没有有效输入时返回 null */
+export function unionBBox(boxes: GeoBBox[]): GeoBBox | null {
+  if (boxes.length === 0) return null;
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const [w, s, e, n] of boxes) {
+    if (![w, s, e, n].every((v) => isFinite(v))) continue;
+    west = Math.min(west, w);
+    south = Math.min(south, s);
+    east = Math.max(east, e);
+    north = Math.max(north, n);
+  }
+  if (!isFinite(west) || !isFinite(south) || !isFinite(east) || !isFinite(north)) {
+    return null;
+  }
+  return [west, south, east, north];
+}
+
 /** 递归收集坐标对（GeoJSON 的 coordinates 可以是任意层级） */
 function collectLonLat(coords: unknown, out: number[][]): void {
   if (!Array.isArray(coords) || coords.length === 0) return;

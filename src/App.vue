@@ -53,6 +53,7 @@
         @viewpoint="gotoViewPoint"
         @toggle-layer="toggleLayer"
         @locate="locateLayer"
+        @locate-group="locateGroup"
         @select-layer="selectLayer"
         @rename-viewpoint="renameViewPoint"
         @delete-viewpoint="deleteViewPoint"
@@ -158,6 +159,7 @@ import {
   bboxOfGeoJson,
   expandBBox,
   pickCursor,
+  unionBBox,
   type CursorInfo,
   type GeoBBox,
 } from './core/geo';
@@ -614,47 +616,95 @@ function applyStyle(style: VectorStyle): void {
 }
 
 /** 双击图层：把相机飞到该图层范围 */
-function locateLayer(path: string): void {
-  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
-    | { url?: unknown; rectangle?: unknown; flyTo?: (duration?: number) => void }
-    | undefined;
+interface LocateObject {
+  url?: unknown;
+  features?: unknown;
+  rectangle?: unknown;
+  options?: { imageryProvider?: { rectangle?: unknown } };
+  flyTo?: (duration?: number) => void;
+}
+
+/** 计算一个图层对象的经纬度范围（GeoJSON / rectangle / 影像 provider） */
+function bboxOfObject(obj: LocateObject | undefined): GeoBBox | null {
+  if (!obj) return null;
+  if (obj.url && typeof obj.url === 'object') {
+    const b = bboxOfGeoJson(obj.url);
+    if (b) return b;
+  }
+  if (obj.features) {
+    try {
+      const b = bboxOfGeoJson(obj.features);
+      if (b) return b;
+    } catch {
+      /* ignore */
+    }
+  }
+  if (Array.isArray(obj.rectangle) && obj.rectangle.length === 4
+    && obj.rectangle.every((v) => isFinite(v))) {
+    return [obj.rectangle[0], obj.rectangle[1], obj.rectangle[2], obj.rectangle[3]] as GeoBBox;
+  }
+  const rad = obj.options?.imageryProvider?.rectangle;
+  if (Array.isArray(rad) && rad.length === 4 && rad.every((v) => isFinite(v))) {
+    return rad.map((v) => (v * 180) / Math.PI) as GeoBBox;
+  }
+  return null;
+}
+
+/** 飞到经纬度范围；成功返回 true */
+function flyToBBox(bbox: GeoBBox): boolean {
   const av = (objm as unknown as {
-    activeViewer?: {
-      changeToMap?: () => void;
-      viewer?: { camera?: any };
-    };
+    activeViewer?: { changeToMap?: () => void; viewer?: { camera?: any } };
   }).activeViewer;
   const Cesium = (window as unknown as { Cesium?: any }).Cesium;
-
-  // 本地 GeoJSON：自己算经纬度包围盒，比对象自带的 flyTo 更可靠
-  const fromGeoJson = obj?.url && typeof obj.url === 'object'
-    ? bboxOfGeoJson(obj.url)
-    : null;
-  // 在线影像：工程 JSON 里通常带 rectangle（度）
-  const rect = Array.isArray(obj?.rectangle) && obj.rectangle.length === 4
-    ? (obj.rectangle as number[])
-    : null;
-  const bbox: GeoBBox | null = fromGeoJson
-    ?? (rect && rect.every((v) => isFinite(v))
-      ? ([rect[0], rect[1], rect[2], rect[3]] as GeoBBox)
-      : null);
-
   try {
     // 应用视点后 EarthSDK 处于 RotatePoint 模式，它会每帧重设相机，
     // 导致 camera.flyTo 无效；先切回 Map 模式（相机位置保持不变）。
     av?.changeToMap?.();
     const camera = av?.viewer?.camera;
-    if (bbox && camera && Cesium?.Rectangle) {
+    if (camera && Cesium?.Rectangle) {
       const b = expandBBox(bbox);
       camera.flyTo({
         destination: Cesium.Rectangle.fromDegrees(b[0], b[1], b[2], b[3]),
         duration: 1.2,
       });
-      return;
+      return true;
     }
+  } catch (e) {
+    console.warn('[locate] 飞行失败', e);
+  }
+  return false;
+}
+
+function locateLayer(path: string): void {
+  const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
+    | LocateObject
+    | undefined;
+  const bbox = bboxOfObject(obj);
+  if (bbox && flyToBBox(bbox)) return;
+  try {
+    (objm as unknown as { activeViewer?: { changeToMap?: () => void } })
+      .activeViewer?.changeToMap?.();
     obj?.flyTo?.(1.2);
   } catch (e) {
     console.warn('[locate] 图层定位失败', path, e);
+  }
+}
+
+/** 定位某一类型的全部已加载图层（合并包围盒） */
+function locateGroup(paths: string[]): void {
+  const boxes: GeoBBox[] = [];
+  for (const path of paths) {
+    const obj = objm.getSceneObjectById(sceneObjectIdForLayer(path)) as
+      | LocateObject
+      | undefined;
+    const bbox = bboxOfObject(obj);
+    if (bbox) boxes.push(bbox);
+  }
+  const union = unionBBox(boxes);
+  if (union) {
+    flyToBBox(union);
+  } else {
+    console.warn('[locate] 本组图层没有可用范围', paths);
   }
 }
 

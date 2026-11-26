@@ -448,6 +448,11 @@ eq('expandBBox: 单点撑开 0.02°', roundBox(geo.expandBBox([120, 30, 120, 30]
   [119.99, 29.99, 120.01, 30.01]);
 eq('expandBBox: 高纬钳制', roundBox(geo.expandBBox([0, 89.95, 1, 89.95])),
   [0, 89.94, 1, 89.9]);
+eq('unionBBox: 合并两个范围',
+  geo.unionBBox([[120, 30, 121, 31], [100, 20, 101, 21]]), [100, 20, 121, 31]);
+eq('unionBBox: 空输入', geo.unionBBox([]), null);
+eq('unionBBox: 忽略非法范围',
+  geo.unionBBox([[0, 0, 1, 1], [NaN, 0, 1, 1]]), [0, 0, 1, 1]);
 
 const fakeCesium = {
   Cartesian2: class { constructor(x, y) { this.x = x; this.y = y; } },

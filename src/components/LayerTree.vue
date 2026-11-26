@@ -5,6 +5,11 @@
       <span class="muted" v-if="project">· {{ project.title }}</span>
     </div>
     <input v-model="query" class="search" placeholder="搜索图层 / 视点" />
+    <div v-if="project" class="batch">
+      <button :disabled="loaded.length === 0" @click="showAllLayers">全部显示</button>
+      <button :disabled="loaded.length === 0" @click="hideAllLayers">全部隐藏</button>
+      <button @click="toggleAllCollapsed">{{ allCollapsed ? '展开' : '折叠' }}</button>
+    </div>
 
     <div v-if="!project" class="empty">打开一个 .sj 工程后在这里显示图层</div>
 
@@ -25,6 +30,12 @@
             :title="allVisible(group) ? '隐藏本组图层' : '显示本组图层'"
             @click.stop="toggleGroup(group)"
           >{{ allVisible(group) ? '◉' : '◌' }}</span>
+          <span
+            v-if="loadedIn(group).length"
+            class="eye locate"
+            title="定位到本组全部图层"
+            @click.stop="$emit('locate-group', loadedIn(group).map((l) => l.path))"
+          >⌖</span>
         </div>
         <ul v-show="!group.collapsed">
           <li
@@ -112,6 +123,7 @@ const emit = defineEmits<{
   'select-layer': [path: string];
   'rename-viewpoint': [index: number];
   'delete-viewpoint': [index: number];
+  'locate-group': [paths: string[]];
 }>();
 
 const collapsed = reactive<Record<string, boolean>>({});
@@ -209,6 +221,31 @@ function toggleGroup(group: { layers: ProjectLayer[] }): void {
     emit('toggle-layer', layer.path, visible);
   }
 }
+
+const ALL_KINDS = ['image', 'terrain', 'vector', 'oblique'] as const;
+const allCollapsed = computed(() => ALL_KINDS.every((k) => collapsed[k] === true));
+
+/** 全部显示已加载图层 */
+function showAllLayers(): void {
+  for (const path of props.loaded) {
+    hidden.delete(path);
+    emit('toggle-layer', path, true);
+  }
+}
+
+/** 全部隐藏已加载图层 */
+function hideAllLayers(): void {
+  for (const path of props.loaded) {
+    hidden.add(path);
+    emit('toggle-layer', path, false);
+  }
+}
+
+/** 折叠/展开全部图层分组（视点分组不参与） */
+function toggleAllCollapsed(): void {
+  const next = !allCollapsed.value;
+  for (const kind of ALL_KINDS) collapsed[kind] = next;
+}
 </script>
 
 <style scoped>
@@ -244,6 +281,10 @@ function toggleGroup(group: { layers: ProjectLayer[] }): void {
   outline: none;
 }
 .search:focus { border-color: #4a90d9; }
+.batch { display: flex; gap: 4px; padding: 0 10px 8px; }
+.batch button { flex: 1 1 auto; font-size: 10.5px; padding: 2px 4px; }
+.locate { color: #7fb4e8; }
+.locate:hover { color: #a9d1ff; }
 .group { border-bottom: 1px solid #2f3136; }
 .group-head {
   display: flex;
