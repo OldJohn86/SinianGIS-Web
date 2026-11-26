@@ -79,8 +79,9 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | **视点管理** | ✅ | 保存当前视角；图层树中可重命名/删除视点；变更写回 `.sj` 并持久化（应用视点为静态视角） |
 | **导出 `.sj`** | ✅ | 下载当前工程，保留原始字段结构 |
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML/KMZ、DXF 与 GeoTIFF（见下方能力边界） |
+| 在线矢量 | ✅ | `.sj` 中 http(s) 的 KML/KMZ 自动 fetch 解析为 GeoJSON（目标服务器需允许 CORS） |
 | 测量工具 | ✅ | 距离与面积（面积含周长）：左键布点、右键清空；单位可切 m/km、m²/km²/亩/公顷；工具栏与球面标签同步；支持贴地（需高程地形）；可导出 GeoJSON / CSV / KML |
-| 单元测试 | ✅ | `npm test`（254 项，覆盖 .sj 解析与校验提示、本地匹配、Shapefile/KML/KMZ/DXF 解析、IMG 提示、视点换算/写回、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒合并、底图、样式/标注/透明度、搜索过滤、分享链接、距离/面积/周长/单位、测量 GeoJSON/CSV/KML、标题校验、图层 id） |
+| 单元测试 | ✅ | `npm test`（263 项，覆盖 .sj 解析与校验提示、本地/在线 KML/KMZ、Shapefile/DXF 解析、IMG 提示、视点换算/写回、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒合并、底图、样式/标注/透明度、搜索过滤、分享链接、距离/面积/周长/单位、测量 GeoJSON/CSV/KML、标题校验、图层 id） |
 
 ### 本地数据能力边界
 

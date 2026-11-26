@@ -149,7 +149,13 @@ import {
   sceneObjectIdForLayer,
   type LoadResult,
 } from './core/sceneBridge';
-import { IMG_CONVERT_COMMAND, matchAssets, readJson } from './core/localData';
+import {
+  IMG_CONVERT_COMMAND,
+  matchAssets,
+  readJson,
+  remoteVectorKind,
+} from './core/localData';
+import { fetchRemoteVector } from './core/remoteVector';
 import { loadGeoTiff } from './core/geotiff';
 import { loadShapefile } from './core/shapefile';
 import { loadKml } from './core/kml';
@@ -246,6 +252,8 @@ const selectedLabelFields = ref<string[]>([]);
 const projectStyles: ProjectStyles = {};
 
 let createdItems: Parameters<typeof clearCreatedItems>[1] = [];
+/** 工程加载代次：切换工程时让未完成的在线矢量请求失效 */
+let projectLoadGeneration = 0;
 
 // 创建 Cesium 视口（EarthSDK3 官方用法），并把测量交互挂到容器上
 queueMicrotask(async () => {
@@ -773,7 +781,8 @@ function gotoViewPoint(name: string) {
 }
 
 /** 加载工程到场景；切换工程时先清掉上一个工程创建的图层 */
-function applyProject(project: NormalizedProject | null) {
+async function applyProject(project: NormalizedProject | null): Promise<void> {
+  const generation = ++projectLoadGeneration;
   clearCreatedItems(objm, createdItems);
   createdItems = [];
   unreachable.value = [];
@@ -794,7 +803,26 @@ function applyProject(project: NormalizedProject | null) {
   afterNextFrame(() => applyPose(pose));
 
   Object.assign(projectStyles, parseProjectStyles(project.raw));
-  const result = loadProjectIntoScene(objm, project, localData);
+
+  // 在线 KML/KMZ：先 fetch 转成 GeoJSON 对象（ESGeoJson 不解析这两种格式）
+  const remote = new Map<string, unknown>();
+  const remotePaths = project.layers
+    .filter((l) => l.kind === 'vector' && remoteVectorKind(l.path))
+    .map((l) => l.path);
+  if (remotePaths.length > 0) {
+    await Promise.all(remotePaths.map(async (path) => {
+      try {
+        remote.set(path, await fetchRemoteVector(path));
+      } catch (e) {
+        console.warn(`[SinianGIS-Web] 在线矢量加载失败 ${path}:`, e);
+      }
+    }));
+    // 期间切换了工程，放弃本次加载
+    if (generation !== projectLoadGeneration) return;
+  }
+  const sceneData = new Map(localData);
+  for (const [path, data] of remote) sceneData.set(path, data);
+  const result = loadProjectIntoScene(objm, project, sceneData);
   unreachable.value = result.unreachable;
   loadedPaths.value = result.created;
   createdItems = result.items;

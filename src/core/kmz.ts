@@ -8,7 +8,8 @@ import { parseKmlText } from './kml';
  *
  * fflate 与 togeojson 都按需动态加载。
  */
-export async function loadKmz(file: File): Promise<{
+/** 解析 KMZ 字节（本地文件与在线图层共用） */
+export async function parseKmzBytes(bytes: Uint8Array): Promise<{
   type: 'FeatureCollection';
   features: unknown[];
 }> {
@@ -16,7 +17,7 @@ export async function loadKmz(file: File): Promise<{
 
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(new Uint8Array(await file.arrayBuffer()));
+    entries = unzipSync(bytes);
   } catch (e) {
     throw new Error(`KMZ 解压失败：${(e as Error).message}`);
   }
@@ -27,4 +28,12 @@ export async function loadKmz(file: File): Promise<{
   if (!kmlName) throw new Error('KMZ 中没有 .kml 文件');
 
   return parseKmlText(strFromU8(entries[kmlName]));
+}
+
+/** 读取本地 .kmz 文件 */
+export async function loadKmz(file: File): Promise<{
+  type: 'FeatureCollection';
+  features: unknown[];
+}> {
+  return parseKmzBytes(new Uint8Array(await file.arrayBuffer()));
 }

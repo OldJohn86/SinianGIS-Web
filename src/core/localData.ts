@@ -41,6 +41,25 @@ export function fileNameOf(path: string): string {
   return clean.substring(clean.lastIndexOf('/') + 1);
 }
 
+/**
+ * 在线矢量中需要浏览器端解析的类型。
+ *
+ * `.sj` 里的 http(s) KML/KMZ 不能直接交给 ESGeoJson（它不解析 KML），
+ * 需要先 fetch 再用本地解析器转成 GeoJSON 对象。
+ */
+export function remoteVectorKind(path: string): 'kml' | 'kmz' | null {
+  if (!/^https?:\/\//i.test(path)) return null;
+  let ext = '';
+  try {
+    ext = extOf(new URL(path).pathname);
+  } catch {
+    ext = extOf(path);
+  }
+  if (ext === '.kml') return 'kml';
+  if (ext === '.kmz') return 'kmz';
+  return null;
+}
+
 /** 推荐的 ERDAS IMG -> GeoTIFF 转换命令（在有 GDAL 的环境执行） */
 export const IMG_CONVERT_COMMAND =
   'gdalwarp -t_srs EPSG:4326 -of GTiff -co COMPRESS=DEFLATE input.img output.tif';

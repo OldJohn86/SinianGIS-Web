@@ -40,6 +40,7 @@ await build({
     join(ROOT, 'src/core/preferences.ts'),
     join(ROOT, 'src/core/terrain.ts'),
     join(ROOT, 'src/core/ionTerrain.ts'),
+    join(ROOT, 'src/core/remoteVector.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -68,6 +69,7 @@ const kmzmod = await import(pathToFileURL(join(OUT, 'core/kmz.js')).href);
 const prefs = await import(pathToFileURL(join(OUT, 'core/preferences.js')).href);
 const terr = await import(pathToFileURL(join(OUT, 'core/terrain.js')).href);
 const ion = await import(pathToFileURL(join(OUT, 'core/ionTerrain.js')).href);
+const rv = await import(pathToFileURL(join(OUT, 'core/remoteVector.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -724,6 +726,42 @@ try {
   badZipThrew = true;
 }
 eq('kmz: 解压失败报错', badZipThrew, true);
+
+// ---------- remoteVector.ts ----------
+eq('remoteVectorKind: https kml', ld.remoteVectorKind('https://e.com/a.kml'), 'kml');
+eq('remoteVectorKind: kmz 带查询串', ld.remoteVectorKind('https://e.com/a.KMZ?token=1'), 'kmz');
+eq('remoteVectorKind: 本地路径', ld.remoteVectorKind('C:/a.kml'), null);
+eq('remoteVectorKind: geojson', ld.remoteVectorKind('https://e.com/a.geojson'), null);
+eq('parseKmzBytes: 直接解析',
+  (await kmzmod.parseKmzBytes(new Uint8Array(kmzBytes))).features.length, 2);
+
+const fetchOrig = globalThis.fetch;
+globalThis.fetch = async () => ({ ok: true, text: async () => KML_TEXT });
+eq('fetchRemoteVector: KML', (await rv.fetchRemoteVector('https://e.com/a.kml')).features.length, 2);
+
+const kmzBuffer = kmzBytes.buffer.slice(
+  kmzBytes.byteOffset, kmzBytes.byteOffset + kmzBytes.byteLength,
+);
+globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => kmzBuffer });
+eq('fetchRemoteVector: KMZ', (await rv.fetchRemoteVector('https://e.com/a.kmz')).features.length, 2);
+
+globalThis.fetch = async () => ({ ok: false, status: 404 });
+let remoteHttpThrew = false;
+try {
+  await rv.fetchRemoteVector('https://e.com/a.kml');
+} catch {
+  remoteHttpThrew = true;
+}
+eq('fetchRemoteVector: HTTP 错误', remoteHttpThrew, true);
+
+let remoteTypeThrew = false;
+try {
+  await rv.fetchRemoteVector('https://e.com/a.geojson');
+} catch {
+  remoteTypeThrew = true;
+}
+eq('fetchRemoteVector: 非 KML/KMZ 拒绝', remoteTypeThrew, true);
+globalThis.fetch = fetchOrig;
 
 // ---------- dxf.ts ----------
 const DXF_TEXT = [
