@@ -33,6 +33,11 @@
       title="导出坐标表 CSV"
       @click="$emit('measure-export-csv')"
     >CSV</button>
+    <button
+      :disabled="!measureExportable"
+      title="导出 KML"
+      @click="$emit('measure-export-kml')"
+    >KML</button>
     <select
       class="measure-mode"
       :disabled="!measuring"
@@ -158,6 +163,7 @@ const emit = defineEmits<{
   'measure-unit': [unit: MeasureUnit];
   'measure-export': [];
   'measure-export-csv': [];
+  'measure-export-kml': [];
   'measure-ground': [on: boolean];
   'toggle-tree': [];
   basemap: [id: string];

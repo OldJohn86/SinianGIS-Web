@@ -127,6 +127,59 @@ export function formatArea(m2: number, unit: AreaUnit = 'auto'): string {
 
 export type MeasureMode = 'distance' | 'area';
 
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/** 导出测量结果为 KML（Google Earth / GIS 通用） */
+export function measurementKml(
+  points: LonLatAlt[],
+  mode: MeasureMode,
+  summary?: string,
+): string | null {
+  const minPoints = mode === 'area' ? 3 : 2;
+  if (points.length < minPoints) return null;
+
+  const coord = (p: LonLatAlt) => {
+    const height = Math.abs(p[2]) < 0.05 ? 0 : p[2];
+    return `${p[0].toFixed(6)},${p[1].toFixed(6)},${height.toFixed(3)}`;
+  };
+
+  const geometry = mode === 'area'
+    ? `<Polygon><outerBoundaryIs><LinearRing><coordinates>${
+      [...points, points[0]].map(coord).join(' ')
+    }</coordinates></LinearRing></outerBoundaryIs></Polygon>`
+    : `<LineString><tessellate>1</tessellate><coordinates>${
+      points.map(coord).join(' ')
+    }</coordinates></LineString>`;
+
+  const data: string[] = [`<Data name="mode"><value>${mode}</value></Data>`];
+  if (summary) {
+    data.push(`<Data name="summary"><value>${escapeXml(summary)}</value></Data>`);
+  }
+  if (mode === 'distance') {
+    data.push(
+      `<Data name="distanceMeters"><value>${measureDistance(points).toFixed(2)}</value></Data>`,
+    );
+  } else {
+    data.push(
+      `<Data name="areaSquareMeters"><value>${measureArea(points).toFixed(2)}</value></Data>`,
+    );
+    data.push(
+      `<Data name="perimeterMeters"><value>${measurePerimeter(points).toFixed(2)}</value></Data>`,
+    );
+  }
+
+  const name = mode === 'area' ? '面积测量' : '距离测量';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${name}</name><Placemark><name>${name}</name><ExtendedData>${data.join('')}</ExtendedData>${geometry}</Placemark></Document></kml>`;
+}
+
 /** 导出坐标表 CSV（包含每个点与结果元数据） */
 export function measurementCsv(
   points: LonLatAlt[],
@@ -460,6 +513,11 @@ export class MeasureController {
   /** 导出坐标表 CSV */
   toCsv(): string | null {
     return measurementCsv(this.points, this.mode, this.summary());
+  }
+
+  /** 导出 KML */
+  toKml(): string | null {
+    return measurementKml(this.points, this.mode, this.summary());
   }
 
   summary(): string {

@@ -621,6 +621,28 @@ eq('measurementCsv: 面积与周长',
 eq('measurementCsv: 点数不足',
   ms.measurementCsv([[0, 0, 0], [1, 0, 0]], 'area'), null);
 
+const kmlDist = ms.measurementKml([[0, 0, 0], [1, 0, 0]], 'distance', '距离 111.195 km');
+eq('measurementKml: KML 根节点', kmlDist.startsWith('<?xml') && kmlDist.includes('<kml xmlns='), true);
+eq('measurementKml: 名称', kmlDist.includes('<name>距离测量</name>'), true);
+eq('measurementKml: LineString 坐标',
+  kmlDist.includes('<coordinates>0.000000,0.000000,0.000 1.000000,0.000000,0.000</coordinates>'),
+  true);
+eq('measurementKml: 距离属性',
+  kmlDist.includes('<Data name="distanceMeters"><value>111195.08</value></Data>'), true);
+
+const kmlArea = ms.measurementKml(square1deg, 'area');
+eq('measurementKml: Polygon', kmlArea.includes('<Polygon>'), true);
+const ring = kmlArea.match(/<coordinates>([^<]*)<\/coordinates>/)?.[1] ?? '';
+eq('measurementKml: 闭合环', ring.split(' ').length, 5);
+eq('measurementKml: 面积/周长属性',
+  kmlArea.includes('name="areaSquareMeters"') && kmlArea.includes('name="perimeterMeters"'),
+  true);
+eq('measurementKml: XML 转义',
+  ms.measurementKml([[0, 0, 0], [1, 0, 0]], 'distance', 'a & b <c>')
+    .includes('a &amp; b &lt;c&gt;'), true);
+eq('measurementKml: 点数不足',
+  ms.measurementKml([[0, 0, 0], [1, 0, 0]], 'area'), null);
+
 // ---------- filter.ts ----------
 eq('matchesQuery: 空查询', flt.matchesQuery('任意', ''), true);
 eq('matchesQuery: 大小写不敏感', flt.matchesQuery('Forest', 'for'), true);

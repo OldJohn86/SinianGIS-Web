@@ -19,6 +19,7 @@
       @measure-unit="setMeasureUnit"
       @measure-export="exportMeasurement"
       @measure-export-csv="exportMeasurementCsv"
+      @measure-export-kml="exportMeasurementKml"
       :measure-ground="measureGround"
       :measure-ground-disabled="!measuring || !terrainAvailable"
       @measure-ground="toggleMeasureGround"
@@ -973,6 +974,24 @@ function exportMeasurementCsv(): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = `measure-${measureMode.value}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** 导出当前测量结果为 KML */
+function exportMeasurementKml(): void {
+  const kml = measure.toKml();
+  if (!kml) {
+    alert('还没有可导出的测量结果');
+    return;
+  }
+  const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `measure-${measureMode.value}.kml`;
   document.body.appendChild(a);
   a.click();
   a.remove();
