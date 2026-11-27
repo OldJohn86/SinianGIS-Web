@@ -66,7 +66,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | 多工程标签页 | ✅ | 切换 / 关闭；双击标题内联重命名（Esc 取消，同步最近列表） |
 | 关闭确认 | ✅ | 关闭工程前弹窗确认，可勾选「不再提示」；工程仍保留在最近列表 |
 | 图层树 | ✅ | 按影像/地形/矢量/倾斜摄影分组；搜索命中片段高亮、视点可按名称排序、全部显示/隐藏、全部折叠/展开、按类型定位全部图层 |
-| 在线底图 | ✅ | 无 / 影像 / 街道（ArcGIS），独立于工程图层，切换工程不丢失 |
+| 在线底图 | ✅ | 无 / 影像 / 街道 / 地形 / 深色（ArcGIS），独立于工程图层，切换工程不丢失 |
 | 在线地形 | ✅ | 可选 Cesium World Terrain（需 ion Access Token，存于 localStorage）；工具栏「Token」按钮可查看/更换/清除；就绪后可解锁贴地测量 |
 | 图层显隐 | ✅ | 单个图层或整组切换显示/隐藏；未加载图层禁用 |
 | 状态栏读数 | ✅ | 鼠标位置实时显示经纬度/高程 |
@@ -81,7 +81,7 @@ https://example.com/sinian/?sj=https%3A%2F%2Fexample.com%2Fdata%2Fdemo.sj
 | 关联本地数据 | ✅ | 支持 GeoJSON、Shapefile、KML/KMZ、DXF 与 GeoTIFF（见下方能力边界） |
 | 在线矢量 | ✅ | `.sj` 中 http(s) 的 KML/KMZ 自动 fetch 解析为 GeoJSON（目标服务器需允许 CORS） |
 | 测量工具 | ✅ | 距离与面积（面积含周长）：左键布点、撤销上一点、右键清空；单位可切 m/km、m²/km²/亩/公顷；工具栏与球面标签同步；支持贴地（需高程地形）；可导出 GeoJSON / CSV / KML |
-| 单元测试 | ✅ | `npm test`（273 项，覆盖 .sj 解析与校验提示、本地/在线 KML/KMZ、Shapefile/DXF 解析、IMG 提示、视点换算/写回/排序、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒合并、底图、样式/标注/透明度、搜索过滤与命中高亮、分享链接、距离/面积/周长/单位、测量 GeoJSON/CSV/KML、标题校验、图层 id） |
+| 单元测试 | ✅ | `npm test`（275 项，覆盖 .sj 解析与校验提示、本地/在线 KML/KMZ、Shapefile/DXF 解析、IMG 提示、视点换算/写回/排序、持久化/最近工程/偏好/地形与 ion token、坐标/包围盒合并、底图、样式/标注/透明度、搜索过滤与命中高亮、分享链接、距离/面积/周长/单位、测量 GeoJSON/CSV/KML、标题校验、图层 id） |
 
 ### 本地数据能力边界
 

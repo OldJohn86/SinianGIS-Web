@@ -865,9 +865,11 @@ eq('findSharedProject: 命中', share.findSharedProject(sharedProjects, 'https:/
 eq('findSharedProject: 未命中', share.findSharedProject(sharedProjects, 'https://e.com/x.sj'), null);
 
 // ---------- basemaps.ts ----------
-eq('basemap: 定义顺序', bm.BASEMAPS.map((b) => b.id), ['none', 'imagery', 'street']);
+eq('basemap: 定义顺序', bm.BASEMAPS.map((b) => b.id), ['none', 'imagery', 'street', 'topo', 'dark']);
 eq('basemap: 影像 URL', bm.basemapById('imagery').url.includes('World_Imagery/MapServer'), true);
 eq('basemap: 街道 URL', bm.basemapById('street').url.includes('World_Street_Map'), true);
+eq('basemap: 地形图 URL', bm.basemapById('topo').url.includes('World_Topo_Map'), true);
+eq('basemap: 深色底图 URL', bm.basemapById('dark').url.includes('World_Dark_Gray_Base'), true);
 eq('basemap: none 无 URL', bm.basemapById('none').url, undefined);
 eq('basemap: 未知 id 回退', bm.basemapById('bad').id, 'none');
 eq('basemap: null 回退', bm.basemapById(null).id, 'none');

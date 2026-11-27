@@ -5,7 +5,7 @@
  * 使用 ArcGIS 公共瓦片服务（与示例工程一致），不依赖 Cesium ion。
  */
 
-export type BasemapId = 'none' | 'imagery' | 'street';
+export type BasemapId = 'none' | 'imagery' | 'street' | 'topo' | 'dark';
 
 export interface BasemapDef {
   id: BasemapId;
@@ -27,6 +27,16 @@ export const BASEMAPS: BasemapDef[] = [
     id: 'street',
     label: '街道',
     url: `${ARCGIS}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`,
+  },
+  {
+    id: 'topo',
+    label: '地形',
+    url: `${ARCGIS}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`,
+  },
+  {
+    id: 'dark',
+    label: '深色',
+    url: `${ARCGIS}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
   },
 ];
 
