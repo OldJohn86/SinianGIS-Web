@@ -1004,18 +1004,46 @@ function openSj() {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.sj,application/json';
+  input.multiple = true;
   input.onchange = async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const project = importProjectChecked(text, file.name);
-      console.info(`[SinianGIS-Web] 已导入 ${project.title}，图层 ${project.layers.length} 个`);
-    } catch (e) {
-      alert(`打开工程失败：${(e as Error).message}`);
-    }
+    const files = Array.from(input.files ?? []);
+    if (files.length > 0) await importSjFiles(files);
   };
   input.click();
+}
+
+/**
+ * 批量导入 .sj：成功的逐个加入标签页，警告/失败合并成一次提示，
+ * 避免多文件时连续弹窗。
+ * @returns 成功导入的数量
+ */
+async function importSjFiles(files: File[]): Promise<number> {
+  const sjFiles = files.filter((f) => /\.sj$/i.test(f.name));
+  if (sjFiles.length === 0) {
+    if (files.length > 0) alert('请选择 SinianGIS 工程文件（.sj）');
+    return 0;
+  }
+
+  let imported = 0;
+  const problems: string[] = [];
+  for (const file of sjFiles) {
+    try {
+      const project = importProjectFromText(await file.text(), file.name);
+      imported++;
+      if (project.warnings.length > 0) {
+        problems.push(`「${project.title}」：${project.warnings.slice(0, 4).join('；')}`);
+      }
+      console.info(`[SinianGIS-Web] 已导入 ${project.title}，图层 ${project.layers.length} 个`);
+    } catch (e) {
+      problems.push(`「${file.name}」：${(e as Error).message}`);
+    }
+  }
+
+  if (problems.length > 0) {
+    console.warn('[SinianGIS-Web] 工程导入提示：', problems);
+    alert(`已导入 ${imported} 个工程，另有以下提示：\n\n${problems.slice(0, 8).join('\n')}`);
+  }
+  return imported;
 }
 
 function openDemo() {
@@ -1228,17 +1256,7 @@ function deleteViewPoint(index: number): void {
 /** 把 .sj 文件直接拖进窗口打开 */
 async function onDropSj(e: DragEvent): Promise<void> {
   const files = Array.from(e.dataTransfer?.files ?? []);
-  const file = files.find((f) => /\.sj$/i.test(f.name));
-  if (!file) {
-    if (files.length) alert('请拖入 SinianGIS 工程文件（.sj）');
-    return;
-  }
-  try {
-    const project = importProjectChecked(await file.text(), file.name);
-    console.info(`[SinianGIS-Web] 已导入 ${project.title}，图层 ${project.layers.length} 个`);
-  } catch (err) {
-    alert(`打开工程失败：${(err as Error).message}`);
-  }
+  await importSjFiles(files);
 }
 
 watch(
