@@ -26,3 +26,10 @@ export function filterViewPoints<T extends { name: string }>(
   if (!q) return viewPoints;
   return viewPoints.filter((v) => matchesQuery(v.name, q));
 }
+
+/** 按名称排序视点：中文按拼音、数字按数值（V2 排在 V10 前） */
+export function sortViewPointsByName<T extends { name: string }>(viewPoints: T[]): T[] {
+  return [...viewPoints].sort((a, b) =>
+    a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true, sensitivity: 'base' }),
+  );
+}

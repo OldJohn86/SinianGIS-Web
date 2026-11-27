@@ -55,7 +55,13 @@
               @click.stop="toggleLayer(layer)"
             >{{ isLoaded(layer.path) ? (isHidden(layer.path) ? '◌' : '◉') : '·' }}</span>
             <span class="dot" :class="layer.kind"></span>
-            <span class="name">{{ layer.name }}</span>
+            <span class="name">
+              <span
+                v-for="(seg, i) in highlightSegments(layer.name, query)"
+                :key="i"
+                :class="{ hit: seg.match }"
+              >{{ seg.text }}</span>
+            </span>
             <span v-if="isUnreachable(layer.path)" class="warn" title="本地路径，Web 端无法直接访问">
               本地
             </span>
@@ -70,6 +76,11 @@
       <div v-if="filteredViewPoints.length" class="group">
         <div class="group-head"><span class="caret">▾</span><span>视点</span>
           <span class="count">{{ filteredViewPoints.length }}</span>
+          <span
+            class="vp-sort"
+            :title="vpSort === 'name' ? '当前按名称排序，点击恢复工程顺序' : '当前为工程顺序，点击按名称排序'"
+            @click.stop="toggleViewPointSort"
+          >{{ vpSort === 'name' ? '名称 ⇅' : '原序 ⇅' }}</span>
         </div>
         <ul>
           <li
@@ -79,7 +90,13 @@
             class="clickable"
             @click="$emit('viewpoint', vp.name)"
           >
-            <span class="dot vp"></span><span class="name">{{ vp.name }}</span>
+            <span class="dot vp"></span><span class="name">
+              <span
+                v-for="(seg, i) in highlightSegments(vp.name, query)"
+                :key="i"
+                :class="{ hit: seg.match }"
+              >{{ seg.text }}</span>
+            </span>
             <span
               class="vp-action"
               title="重命名视点"
@@ -105,7 +122,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import type { NormalizedProject, ProjectLayer } from '../types/sj';
-import { filterLayers, filterViewPoints } from '../core/filter';
+import { filterLayers, filterViewPoints, sortViewPointsByName } from '../core/filter';
+import { highlightSegments } from '../core/highlight';
 
 const props = defineProps<{
   project: NormalizedProject | null;
@@ -130,6 +148,8 @@ const collapsed = reactive<Record<string, boolean>>({});
 const hidden = reactive(new Set<string>());
 /** 图层/视点搜索关键词 */
 const query = ref('');
+/** 视点排序：工程原始顺序 / 按名称 */
+const vpSort = ref<'original' | 'name'>('original');
 
 // 切换工程/重新加载后，所有图层都是 show:true，同步重置本地显隐状态
 watch(
@@ -156,9 +176,14 @@ const groups = computed(() =>
   })),
 );
 
-const filteredViewPoints = computed(() =>
-  filterViewPoints(props.project?.viewPoints ?? [], query.value),
-);
+const filteredViewPoints = computed(() => {
+  const matched = filterViewPoints(props.project?.viewPoints ?? [], query.value);
+  return vpSort.value === 'name' ? sortViewPointsByName(matched) : matched;
+});
+
+function toggleViewPointSort(): void {
+  vpSort.value = vpSort.value === 'name' ? 'original' : 'name';
+}
 
 const hasMatches = computed(() =>
   groups.value.some((g) => g.layers.length > 0) || filteredViewPoints.value.length > 0,
@@ -323,6 +348,20 @@ li.selected {
   box-shadow: inset 2px 0 0 #4a90d9;
 }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name .hit {
+  background: #4a90d9;
+  color: #fff;
+  border-radius: 2px;
+}
+
+.vp-sort {
+  font-size: 10.5px;
+  color: #7fb4e8;
+  cursor: pointer;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.vp-sort:hover { opacity: 1; }
 
 .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
 .dot.image { background: #4a90d9; }

@@ -41,6 +41,7 @@ await build({
     join(ROOT, 'src/core/terrain.ts'),
     join(ROOT, 'src/core/ionTerrain.ts'),
     join(ROOT, 'src/core/remoteVector.ts'),
+    join(ROOT, 'src/core/highlight.ts'),
   ],
   bundle: true,
   format: 'esm',
@@ -70,6 +71,7 @@ const prefs = await import(pathToFileURL(join(OUT, 'core/preferences.js')).href)
 const terr = await import(pathToFileURL(join(OUT, 'core/terrain.js')).href);
 const ion = await import(pathToFileURL(join(OUT, 'core/ionTerrain.js')).href);
 const rv = await import(pathToFileURL(join(OUT, 'core/remoteVector.js')).href);
+const hl = await import(pathToFileURL(join(OUT, 'core/highlight.js')).href);
 
 let pass = 0;
 let fail = 0;
@@ -681,6 +683,37 @@ eq('filterLayers: 无匹配', flt.filterLayers(layerSamples, 'zzz'), []);
 const vpSamples = [{ name: '主城区' }, { name: '工业园' }];
 eq('filterViewPoints: 中文', flt.filterViewPoints(vpSamples, '城区').map((v) => v.name), ['主城区']);
 eq('filterViewPoints: 空查询', flt.filterViewPoints(vpSamples, ' ').length, 2);
+
+eq('sortViewPointsByName: 字母顺序',
+  flt.sortViewPointsByName([{ name: 'charlie' }, { name: 'Alpha' }, { name: 'bravo' }])
+    .map((v) => v.name), ['Alpha', 'bravo', 'charlie']);
+eq('sortViewPointsByName: 数字按数值',
+  flt.sortViewPointsByName([{ name: 'V10' }, { name: 'V2' }, { name: 'V1' }])
+    .map((v) => v.name), ['V1', 'V2', 'V10']);
+eq('sortViewPointsByName: 不修改原数组',
+  (() => {
+    const src = [{ name: 'b' }, { name: 'a' }];
+    flt.sortViewPointsByName(src);
+    return src.map((v) => v.name);
+  })(), ['b', 'a']);
+
+// ---------- highlight.ts ----------
+eq('highlightSegments: 空查询', hl.highlightSegments('roads', ''), [{ text: 'roads', match: false }]);
+eq('highlightSegments: 中间命中',
+  hl.highlightSegments('roads', 'oa'),
+  [{ text: 'r', match: false }, { text: 'oa', match: true }, { text: 'ds', match: false }]);
+eq('highlightSegments: 大小写不敏感',
+  hl.highlightSegments('Forest', 'FOR'),
+  [{ text: 'For', match: true }, { text: 'est', match: false }]);
+eq('highlightSegments: 多处命中',
+  hl.highlightSegments('aXbXc', 'x'),
+  [{ text: 'a', match: false }, { text: 'X', match: true },
+   { text: 'b', match: false }, { text: 'X', match: true },
+   { text: 'c', match: false }]);
+eq('highlightSegments: 无命中', hl.highlightSegments('roads', 'zzz'), [{ text: 'roads', match: false }]);
+eq('highlightSegments: 首尾空白查询', hl.highlightSegments('roads', ' oa ').length, 3);
+eq('highlightSegments: 拼接后还原原文',
+  hl.highlightSegments('主城区', '城区').map((s) => s.text).join(''), '主城区');
 
 // ---------- kml.ts ----------
 const KML_TEXT = `<?xml version="1.0" encoding="UTF-8"?>
