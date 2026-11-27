@@ -22,6 +22,11 @@
       :class="{ active: measuring }"
       @click="$emit('toggle-measure')"
     >{{ measuring ? '测量中' : '测量' }}</button>
+    <button
+      :disabled="!measuring || measurePointCount === 0"
+      title="撤销最后一个测量点"
+      @click="$emit('measure-undo')"
+    >撤销</button>
     <button :disabled="!measuring" @click="$emit('measure-clear')">清空</button>
     <button
       :disabled="!measureExportable"
@@ -140,6 +145,8 @@ const props = defineProps<{
   measureMode: MeasureMode;
   measureUnit: MeasureUnit;
   measureExportable: boolean;
+  /** 已布点数，用于启用/禁用撤销按钮 */
+  measurePointCount: number;
   measureGround: boolean;
   measureGroundDisabled: boolean;
   basemap: BasemapId;
@@ -158,6 +165,7 @@ const emit = defineEmits<{
   'save-sj': [];
   'save-viewpoint': [];
   'toggle-measure': [];
+  'measure-undo': [];
   'measure-clear': [];
   'measure-mode': [mode: MeasureMode];
   'measure-unit': [unit: MeasureUnit];

@@ -268,6 +268,8 @@ export class MeasureController {
 
   /** 距离变化时回调，用于更新工具栏文字 */
   onChange: ((summary: string) => void) | null = null;
+  /** 已布点数变化时回调（含尚未构成结果的前几个点），用于撤销按钮状态 */
+  onPointsChange: ((count: number) => void) | null = null;
 
   constructor(objm: ESObjectsManager) {
     this.objm = objm;
@@ -293,6 +295,11 @@ export class MeasureController {
   /** 当前测量类型 */
   get measureMode(): MeasureMode {
     return this.mode;
+  }
+
+  /** 已布点数（含尚未构成结果的点） */
+  get pointCount(): number {
+    return this.points.length;
   }
 
   /** 切换距离/面积；会清空当前测量结果并重置单位 */
@@ -354,6 +361,34 @@ export class MeasureController {
     if (!hit) return;
     this.points.push(hit);
     this.render();
+    this.onPointsChange?.(this.points.length);
+  }
+
+  /**
+   * 撤销最后一个测量点。
+   * 点数降到不足以构成结果时销毁对象/标签，但保留剩余点，继续点击可接着画。
+   * @returns 是否还剩下至少一个点
+   */
+  undo(): boolean {
+    if (this.points.length === 0) return false;
+    this.points.pop();
+    const minPoints = this.mode === 'area' ? 3 : 2;
+    if (this.points.length < minPoints) {
+      try {
+        this.current?.destroy?.();
+      } catch {
+        /* ignore */
+      }
+      this.current = null;
+      this.destroyLabel();
+      this.onChange?.('');
+    } else {
+      if (this.current) this.current.points = [...this.points];
+      this.updateLabel();
+      this.onChange?.(this.summary());
+    }
+    this.onPointsChange?.(this.points.length);
+    return this.points.length > 0;
   }
 
   /** 屏幕坐标 -> 经纬度/高程；与状态栏使用同一套拾取逻辑 */
@@ -543,6 +578,7 @@ export class MeasureController {
     }
     this.current = null;
     this.onChange?.('');
+    this.onPointsChange?.(0);
   }
 
   dispose(): void {

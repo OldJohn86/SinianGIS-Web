@@ -8,6 +8,7 @@
       @save-sj="saveSj"
       @save-viewpoint="saveViewPoint"
       @toggle-measure="toggleMeasure"
+      @measure-undo="undoMeasurePoint"
       @measure-clear="clearMeasure"
       @toggle-tree="showTree = !showTree"
       :measuring="measuring"
@@ -15,6 +16,7 @@
       :measure-mode="measureMode"
       :measure-unit="measureUnit"
       :measure-exportable="measureHasResult"
+      :measure-point-count="measurePointCount"
       @measure-mode="setMeasureMode"
       @measure-unit="setMeasureUnit"
       @measure-export="exportMeasurement"
@@ -208,6 +210,8 @@ const measuring = ref(false);
 const measureSummary = ref('');
 /** 是否有可导出的测量结果 */
 const measureHasResult = computed(() => measureSummary.value !== '');
+/** 已布点数（撤销按钮状态） */
+const measurePointCount = ref(0);
 /** 测量类型：距离 / 面积 */
 const measureMode = ref<MeasureMode>('distance');
 /** 测量显示单位 */
@@ -267,6 +271,9 @@ queueMicrotask(async () => {
   measure.attach(viewportRef.value);
   measure.onChange = (text) => {
     measureSummary.value = text;
+  };
+  measure.onPointsChange = (count) => {
+    measurePointCount.value = count;
   };
   viewportRef.value.addEventListener('pointermove', onPointerMove);
   viewportRef.value.addEventListener('pointerleave', onPointerLeave);
@@ -1024,6 +1031,11 @@ function toggleMeasure() {
 function clearMeasure() {
   measure.clear();
   measureSummary.value = '';
+}
+
+/** 撤销最后一个测量点 */
+function undoMeasurePoint(): void {
+  measure.undo();
 }
 
 /** 导出当前测量结果为 GeoJSON */
