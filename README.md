@@ -2,6 +2,8 @@
 
 [SinianGIS](https://github.com/OldJohn86/SinianGIS) 的 Web 端：三维地球、多工程、图层树、距离测量。
 
+**在线地址**：<https://oldjohn86.github.io/SinianGIS-Web/>
+
 技术栈：**Vue 3 + TypeScript + Vite + [EarthSDK3](https://github.com/cesiumlab/earthsdk3-code)（Cesium）**。
 
 与桌面端的 C++/OSG 版本是两个独立实现，共享 `.sj` 工程文件格式。
@@ -25,11 +27,13 @@ npm run build && npm run preview
 `npm run build` 产出纯静态的 `dist/`，可放到任意静态服务器。
 默认 `base=/`；设置环境变量 `VITE_BASE=./` 会生成相对路径产物（见下方 Pages 配置）。
 
-**GitHub Pages（已配置自动部署）**
+**GitHub Pages（已上线自动部署）**
+
+线上地址：<https://oldjohn86.github.io/SinianGIS-Web/>
 
 仓库自带 `.github/workflows/deploy.yml`，推送到 `main` 后会自动执行
-`npm test` → `npm run build` → 部署。首次使用时在仓库
-**Settings → Pages → Source** 选择 **GitHub Actions** 即可。
+`npm test` → `npm run build` → 部署。仓库 Pages 的 Source 已设为
+**GitHub Actions**，也可以手动运行 workflow。
 
 构建使用相对路径（`VITE_BASE=./`），项目站点
 `https://<user>.github.io/<repo>/` 和用户站点 `https://<user>.github.io/`
